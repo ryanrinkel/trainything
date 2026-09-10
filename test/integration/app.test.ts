@@ -86,10 +86,10 @@ describe('createApp', () => {
     ]);
   });
 
-  it('leaves reviewer routes open to the tunnel (501 stub, never 401)', async () => {
+  it('leaves reviewer routes open to the tunnel (404 on a bad token, never 401)', async () => {
     const res = await app.request('/api/r/nope');
-    expect(res.status).toBe(501);
-    expect(await res.json()).toEqual({ error: 'not implemented' });
+    expect(res.status).toBe(404);
+    expect((await res.json()) as { error: string }).toHaveProperty('error');
   });
 
   it('404s unknown paths as JSON', async () => {

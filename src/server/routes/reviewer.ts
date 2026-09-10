@@ -1,24 +1,301 @@
 /**
- * Reviewer routes (design §11.3). Mounted at `/api/r`; scoped by share token,
- * never by the owner bearer token — the tunnel exposes exactly these.
+ * Reviewer routes (design §7, §11.3). Mounted at `/api/r`; scoped by share
+ * token, never by the owner bearer token — the tunnel exposes exactly these.
  *
- * P2 implements the loop; P4 adds join with name + email and the signed
- * cookie. Every route is registered now so the shape is fixed.
+ * The share token is the only credential for reading a queue; the signed
+ * cookie (§11.4) identifies *which* reviewer is judging. Media is the one
+ * route that needs no cookie: `<img src>` cannot negotiate one, and the token
+ * plus the queue-membership check is the auth.
+ *
+ * Ordering and completion decisions are not made here — `core/serving.ts` and
+ * `core/completion.ts` own them; this file composes store calls around them.
  */
+import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
+import type { Context } from 'hono';
+import { getCookie } from 'hono/cookie';
+import { z } from 'zod';
+import { newId } from '../../core/ids.js';
+import {
+  JoinRequestSchema,
+  JudgeRequestSchema,
+  NotFoundError,
+  ValidationError,
+  type CardWithItems,
+  type JoinResponse,
+  type JudgeResponse,
+  type NextResponse,
+  type Queue,
+  type Reviewer,
+  type ReviewerCard,
+  type ReviewerItem,
+  type ReviewerProgress,
+  type ReviewerQueueMeta,
+} from '../../core/model.js';
+import { nextDecision, validateJudgment } from '../../core/serving.js';
+import { REVIEWER_COOKIE, requestIsHttps, reviewerCookieHeader, signReviewer, verifyReviewer } from '../cookies.js';
 import type { AppDeps } from '../deps.js';
+import { jsonBody, nowDate, nowIso } from '../util.js';
 
-const NOT_IMPLEMENTED = { error: 'not implemented' } as const;
+/** Design §7.2: "a single-step undo, available for ~5 s after a judgment". */
+const UNDO_WINDOW_MS = 5_000;
 
-export function reviewerRoutes(_deps: AppDeps): Hono {
+const UndoRequestSchema = z.object({ card_id: z.string().min(1) }).strict();
+
+/** Everything a reviewer handler needs, resolved from the token and cookie. */
+interface ReviewerContext {
+  token: string;
+  queue: Queue;
+  /** undefined when no cookie, a bad MAC, or a cookie for another queue. */
+  reviewer: Reviewer | undefined;
+}
+
+function emailHash(email: string): string {
+  return createHash('sha256').update(email.trim().toLowerCase(), 'utf8').digest('hex');
+}
+
+/**
+ * Unknown token → 404 on every route, before anything else is read: a bad
+ * token must not be distinguishable from a queue the caller cannot see.
+ */
+async function resolve(deps: AppDeps, c: Context): Promise<ReviewerContext> {
+  const token = c.req.param('token') ?? '';
+  const queue = await deps.store.getQueueByShareToken(token);
+  if (queue === undefined) throw new NotFoundError('queue', token);
+
+  const reviewerId = verifyReviewer(deps.cookieSecret, getCookie(c, REVIEWER_COOKIE), queue.id);
+  let reviewer: Reviewer | undefined;
+  if (reviewerId !== undefined) {
+    // A valid MAC still proves only that *we* minted the value; the row has to
+    // exist and belong to this queue.
+    const found = await deps.store.getReviewer(reviewerId);
+    if (found !== undefined && found.queue_id === queue.id) reviewer = found;
+  }
+
+  return { token, queue, reviewer };
+}
+
+function setReviewerCookie(deps: AppDeps, c: Context, ctx: { token: string; queue: Queue }, reviewerId: string): void {
+  c.header(
+    'Set-Cookie',
+    reviewerCookieHeader({
+      value: signReviewer(deps.cookieSecret, reviewerId, ctx.queue.id),
+      token: ctx.token,
+      secure: requestIsHttps((name) => c.req.header(name), c.req.url),
+    }),
+  );
+}
+
+async function progressFor(deps: AppDeps, queueId: string, reviewerId: string): Promise<ReviewerProgress> {
+  const [judged, counts] = await Promise.all([
+    deps.store.judgedCountForReviewer(queueId, reviewerId),
+    deps.store.countsForQueue(queueId),
+  ]);
+  return { judged, total: counts.cards };
+}
+
+/**
+ * Store shape → wire shape. `blob_sha` never crosses this line: bytes are
+ * reachable only through `/api/r/:token/media/:item_id`, which re-checks queue
+ * membership (design §11.4).
+ */
+async function toReviewerCard(deps: AppDeps, token: string, card: CardWithItems): Promise<ReviewerCard> {
+  const items: ReviewerItem[] = [];
+  for (const item of card.items) {
+    const meta = item.blob_sha === null ? undefined : await deps.store.getBlobMeta(item.blob_sha);
+    items.push({
+      id: item.id,
+      kind: item.kind,
+      ref: item.ref,
+      text: item.text,
+      mime: item.mime,
+      width: item.width,
+      height: item.height,
+      duration_ms: item.duration_ms,
+      bytes: meta?.bytes ?? null,
+      meta: item.meta,
+      media_url: item.blob_sha === null ? null : `/api/r/${token}/media/${item.id}`,
+    });
+  }
+  return { id: card.id, ref: card.ref, prompt: card.prompt, meta: card.meta, items };
+}
+
+export function reviewerRoutes(deps: AppDeps): Hono {
   const r = new Hono();
 
-  r.get('/:token', (c) => c.json(NOT_IMPLEMENTED, 501));
-  r.post('/:token/join', (c) => c.json(NOT_IMPLEMENTED, 501));
-  r.get('/:token/next', (c) => c.json(NOT_IMPLEMENTED, 501));
-  r.post('/:token/judge', (c) => c.json(NOT_IMPLEMENTED, 501));
-  r.post('/:token/undo', (c) => c.json(NOT_IMPLEMENTED, 501));
-  r.get('/:token/media/:item_id', (c) => c.json(NOT_IMPLEMENTED, 501));
+  // --- queue meta ----------------------------------------------------------
+  r.get('/:token', async (c) => {
+    const { queue, reviewer } = await resolve(deps, c);
+    const counts = await deps.store.countsForQueue(queue.id);
+
+    let who: ReviewerQueueMeta['reviewer'] = null;
+    if (reviewer !== undefined) {
+      await deps.store.touchReviewer(reviewer.id, nowIso(deps));
+      who = {
+        id: reviewer.id,
+        name: reviewer.name,
+        judged: await deps.store.judgedCountForReviewer(queue.id, reviewer.id),
+      };
+    }
+
+    const body: ReviewerQueueMeta = {
+      queue_id: queue.id,
+      title: queue.title,
+      intro: queue.intro,
+      mode: queue.mode,
+      feedback: queue.feedback,
+      identity: queue.identity,
+      status: queue.status,
+      total: counts.cards,
+      reviewer: who,
+    };
+    return c.json(body);
+  });
+
+  // --- join ----------------------------------------------------------------
+  // A closed queue still accepts joins: the reviewer lands on the done screen
+  // via `next`, which is friendlier than a dead landing page.
+  r.post('/:token/join', async (c) => {
+    const ctx = await resolve(deps, c);
+    const { queue } = ctx;
+    const at = nowIso(deps);
+
+    let reviewer = ctx.reviewer;
+    if (reviewer === undefined) {
+      if (queue.identity === 'anonymous') {
+        // No identity to key on, so every join is a new reviewer; the unique
+        // (queue_id, email_hash) index needs a value, hence the `anon:` id.
+        reviewer = await deps.store.upsertReviewer({
+          id: newId('rv'),
+          queue_id: queue.id,
+          name: null,
+          email: null,
+          email_hash: `anon:${newId('rv')}`,
+          created_at: at,
+        });
+      } else {
+        const req = JoinRequestSchema.parse(await jsonBody(c));
+        const name = req.name ?? '';
+        const email = req.email ?? '';
+        if (name === '' || email === '') {
+          throw new ValidationError('name and email are required to join this queue');
+        }
+        // upsertReviewer keys on (queue_id, email_hash): a returning reviewer
+        // gets their existing id and keeps the name they first gave.
+        reviewer = await deps.store.upsertReviewer({
+          id: newId('rv'),
+          queue_id: queue.id,
+          name,
+          email,
+          email_hash: emailHash(email),
+          created_at: at,
+        });
+      }
+    } else {
+      await deps.store.touchReviewer(reviewer.id, at);
+    }
+
+    const judged = await deps.store.judgedCountForReviewer(queue.id, reviewer.id);
+    setReviewerCookie(deps, c, ctx, reviewer.id);
+    const body: JoinResponse = { reviewer: { id: reviewer.id, name: reviewer.name, judged } };
+    return c.json(body);
+  });
+
+  // --- next ----------------------------------------------------------------
+  r.get('/:token/next', async (c) => {
+    const { token, queue, reviewer } = await resolve(deps, c);
+    if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
+
+    const counts = await deps.store.countsForQueue(queue.id);
+    const candidate = await deps.store.nextCardFor(queue.id, reviewer.id, queue.order);
+    const decision = nextDecision({ queue, counts, now: nowDate(deps), candidate });
+
+    const progress: ReviewerProgress = {
+      judged: await deps.store.judgedCountForReviewer(queue.id, reviewer.id),
+      total: counts.cards,
+    };
+    const body: NextResponse =
+      decision.kind === 'done'
+        ? { done: true, reason: decision.reason, progress }
+        : { done: false, card: await toReviewerCard(deps, token, decision.card), progress };
+    return c.json(body);
+  });
+
+  // --- judge ---------------------------------------------------------------
+  r.post('/:token/judge', async (c) => {
+    const { queue, reviewer } = await resolve(deps, c);
+    if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
+
+    const req = JudgeRequestSchema.parse(await jsonBody(c));
+    const card = await deps.store.getCard(req.card_id);
+    if (card === undefined || card.queue_id !== queue.id) throw new NotFoundError('card', req.card_id);
+
+    // Rejects closed queues, wrong-mode verdicts, and a missing note when the
+    // queue requires one; drops the note entirely when feedback is off.
+    const { verdict, note } = validateJudgment(queue, req);
+
+    // A duplicate (card, reviewer) raises DuplicateJudgmentError → 409, and
+    // the client fetches `next`. That is the once-per-reviewer invariant
+    // (design §8.8) enforced at the last possible moment.
+    const judgment = await deps.store.insertJudgment({
+      id: newId('j'),
+      card_id: req.card_id,
+      reviewer_id: reviewer.id,
+      verdict,
+      note,
+      ms: req.ms ?? null,
+      created_at: nowIso(deps),
+    });
+
+    const body: JudgeResponse = {
+      judgment_id: judgment.id,
+      progress: await progressFor(deps, queue.id, reviewer.id),
+    };
+    return c.json(body);
+  });
+
+  // --- undo ----------------------------------------------------------------
+  r.post('/:token/undo', async (c) => {
+    const { queue, reviewer } = await resolve(deps, c);
+    if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
+
+    const req = UndoRequestSchema.parse(await jsonBody(c));
+    const ok = await deps.store.deleteJudgmentIfRecent(req.card_id, reviewer.id, UNDO_WINDOW_MS, nowIso(deps));
+    return c.json({ ok, progress: await progressFor(deps, queue.id, reviewer.id) });
+  });
+
+  // --- media ---------------------------------------------------------------
+  // No cookie: an <img> tag cannot join. The share token plus the
+  // item-in-queue check is the auth, and there is no way to enumerate blobs.
+  r.on(['GET', 'HEAD'], '/:token/media/:item_id', async (c) => {
+    const { queue } = await resolve(deps, c);
+    const itemId = c.req.param('item_id') ?? '';
+
+    const item = await deps.store.itemInQueue(queue.id, itemId);
+    if (item === undefined || item.blob_sha === null) throw new NotFoundError('item', itemId);
+
+    const meta = await deps.store.getBlobMeta(item.blob_sha);
+    let bytes: Uint8Array;
+    try {
+      bytes = await deps.blobs.read(item.blob_sha);
+    } catch {
+      throw new NotFoundError('blob', itemId);
+    }
+
+    const headers = {
+      'Content-Type': item.mime ?? meta?.mime ?? 'application/octet-stream',
+      'Content-Length': String(bytes.byteLength),
+      // Content-addressed: the bytes behind this URL can never change.
+      // `private` because the URL carries a share token.
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    };
+
+    if (c.req.method === 'HEAD') return c.body(null, 200, headers);
+    // Copy into an exact-size ArrayBuffer: a pooled Buffer would leak its
+    // neighbours into the response.
+    return c.body(new Uint8Array(bytes).buffer, 200, headers);
+  });
 
   return r;
 }
