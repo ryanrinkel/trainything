@@ -86,12 +86,12 @@ function setReviewerCookie(deps: AppDeps, c: Context, ctx: { token: string; queu
   );
 }
 
-async function progressFor(deps: AppDeps, queueId: string, reviewerId: string): Promise<ReviewerProgress> {
+async function progressFor(deps: AppDeps, queue: Queue, reviewerId: string): Promise<ReviewerProgress> {
   const [judged, counts] = await Promise.all([
-    deps.store.judgedCountForReviewer(queueId, reviewerId),
-    deps.store.countsForQueue(queueId),
+    deps.store.judgedCountForReviewer(queue.id, reviewerId),
+    deps.store.countsForQueue(queue.id),
   ]);
-  return { judged, total: counts.cards };
+  return { judged, total: counts.cards, target: queue.target };
 }
 
 /**
@@ -99,7 +99,12 @@ async function progressFor(deps: AppDeps, queueId: string, reviewerId: string): 
  * reachable only through `/api/r/:token/media/:item_id`, which re-checks queue
  * membership (design §11.4).
  */
-async function toReviewerCard(deps: AppDeps, token: string, card: CardWithItems): Promise<ReviewerCard> {
+async function toReviewerCard(
+  deps: AppDeps,
+  token: string,
+  queue: Queue,
+  card: CardWithItems,
+): Promise<ReviewerCard> {
   const items: ReviewerItem[] = [];
   for (const item of card.items) {
     const meta = item.blob_sha === null ? undefined : await deps.store.getBlobMeta(item.blob_sha);
@@ -117,7 +122,8 @@ async function toReviewerCard(deps: AppDeps, token: string, card: CardWithItems)
       media_url: item.blob_sha === null ? null : `/api/r/${token}/media/${item.id}`,
     });
   }
-  return { id: card.id, ref: card.ref, prompt: card.prompt, meta: card.meta, items };
+  // The server resolves the queue's default prompt so the SPA never has to.
+  return { id: card.id, ref: card.ref, prompt: card.prompt ?? queue.prompt, meta: card.meta, items };
 }
 
 export function reviewerRoutes(deps: AppDeps): Hono {
@@ -147,6 +153,8 @@ export function reviewerRoutes(deps: AppDeps): Hono {
       identity: queue.identity,
       status: queue.status,
       total: counts.cards,
+      prompt: queue.prompt,
+      target: queue.target,
       reviewer: who,
     };
     return c.json(body);
@@ -213,11 +221,12 @@ export function reviewerRoutes(deps: AppDeps): Hono {
     const progress: ReviewerProgress = {
       judged: await deps.store.judgedCountForReviewer(queue.id, reviewer.id),
       total: counts.cards,
+      target: queue.target,
     };
     const body: NextResponse =
       decision.kind === 'done'
         ? { done: true, reason: decision.reason, progress }
-        : { done: false, card: await toReviewerCard(deps, token, decision.card), progress };
+        : { done: false, card: await toReviewerCard(deps, token, queue, decision.card), progress };
     return c.json(body);
   });
 
@@ -249,7 +258,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
 
     const body: JudgeResponse = {
       judgment_id: judgment.id,
-      progress: await progressFor(deps, queue.id, reviewer.id),
+      progress: await progressFor(deps, queue, reviewer.id),
     };
     return c.json(body);
   });
@@ -261,7 +270,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
 
     const req = UndoRequestSchema.parse(await jsonBody(c));
     const ok = await deps.store.deleteJudgmentIfRecent(req.card_id, reviewer.id, UNDO_WINDOW_MS, nowIso(deps));
-    return c.json({ ok, progress: await progressFor(deps, queue.id, reviewer.id) });
+    return c.json({ ok, progress: await progressFor(deps, queue, reviewer.id) });
   });
 
   // --- media ---------------------------------------------------------------

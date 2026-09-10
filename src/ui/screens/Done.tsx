@@ -1,8 +1,15 @@
 /**
  * Done (design 7.5). Say why the loop ended, in the reviewer's terms, and show
  * what they did.
+ *
+ * Four of the five reasons come from the server. The fifth, `target`, never
+ * leaves the browser: it is the reviewer stopping at their own soft goal while
+ * the queue still has cards, so it is the one ending that offers a way back.
  */
 import type { DoneReason } from '../../core/model.js';
+
+/** A server reason, or the local "I stopped at my target". */
+export type DoneView = DoneReason | 'target';
 
 const COPY: Record<DoneReason, string> = {
   seen_all: "You’ve seen everything — thanks.",
@@ -11,13 +18,39 @@ const COPY: Record<DoneReason, string> = {
   deadline: "This queue’s deadline has passed.",
 };
 
-export function Done({ reason, judged, title }: { reason: DoneReason; judged: number; title: string }) {
+export function Done({
+  reason,
+  judged,
+  title,
+  onKeepGoing,
+}: {
+  reason: DoneView;
+  judged: number;
+  title: string;
+  /** only for `target`: back into the loop, no request */
+  onKeepGoing?: (() => void) | undefined;
+}) {
   return (
     <main className="screen done">
       <div className="done-inner">
         <h1 className="title">{title}</h1>
-        <p className="done-copy">{COPY[reason]}</p>
-        <p className="done-count">{judged === 1 ? '1 judged' : `${judged} judged`}</p>
+
+        {reason === 'target' ? (
+          <>
+            <p className="done-copy">{`Thanks — ${judged} judged.`}</p>
+            {onKeepGoing ? (
+              <button type="button" className="btn btn-quiet done-resume" onClick={onKeepGoing}>
+                Actually, keep going
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="done-copy">{COPY[reason]}</p>
+            <p className="done-count">{judged === 1 ? '1 judged' : `${judged} judged`}</p>
+          </>
+        )}
+
         <p className="muted">You can close this page.</p>
       </div>
     </main>

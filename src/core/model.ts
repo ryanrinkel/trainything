@@ -68,6 +68,10 @@ export const QueueConfigSchema = z
     public: z.boolean().default(false),
     /** Free-text tag; the server defaults it to basename(cwd) of the *client* when omitted. */
     project: z.string().optional(),
+    /** The question asked on every card unless the card carries its own `prompt`. */
+    prompt: z.string().trim().min(1).optional(),
+    /** Soft per-reviewer goal: after this many judgments the reviewer is thanked and may continue. Never makes the queue done. */
+    target: z.number().int().positive().optional(),
   })
   .strict();
 export type QueueConfigInput = z.input<typeof QueueConfigSchema>;
@@ -88,6 +92,10 @@ export interface Queue {
   identity: Identity;
   order: Order;
   completion: Completion;
+  /** Default per-card question (config `prompt`); cards may override. */
+  prompt: string | null;
+  /** Soft per-reviewer goal (config `target`). */
+  target: number | null;
   status: QueueStatus;
   share_token: string | null;
   /** Last public (tunnel) URL handed out for this queue; lets `share` warn when the link changed. */
@@ -185,9 +193,61 @@ export const CardInputSchema = z
   .strict();
 export type CardInput = z.infer<typeof CardInputSchema>;
 
-/** Body of POST /api/queues/:id/cards. Exactly one of the three. */
+/**
+ * Field mapping for `from`: turn each record of a JSON array / JSONL / CSV file
+ * into a card. A value starting with `.` is a dot-path into the record
+ * (`.line`, `.meta.chain_id`, `.turns[0].text`); anything else is a template
+ * whose `{a.b}` placeholders are replaced with record values.
+ */
+export const ItemMapSchema = z
+  .object({
+    kind: z.enum(ITEM_KINDS).optional(),
+    text: z.string().optional(),
+    src: z.string().optional(),
+    ref: z.string().optional(),
+    meta: z.array(z.string()).optional(),
+  })
+  .strict();
+export type ItemMap = z.infer<typeof ItemMapSchema>;
+
+export const FieldMapSchema = z
+  .object({
+    /** path or template for the card ref; default: `.id` if present, else the 1-based record index */
+    ref: z.string().optional(),
+    /** path or template for a per-card prompt (the queue's default `prompt` applies otherwise) */
+    prompt: z.string().optional(),
+    kind: z.enum(ITEM_KINDS).optional(),
+    /** single mode: the card's one item */
+    text: z.string().optional(),
+    src: z.string().optional(),
+    /** dot-paths copied into `meta` under their last segment; `["*"]` copies the whole record */
+    meta: z.array(z.string()).optional(),
+    /** pair mode: two item specs instead of the top-level text/src */
+    items: z.array(ItemMapSchema).min(1).max(2).optional(),
+  })
+  .strict();
+export type FieldMap = z.infer<typeof FieldMapSchema>;
+
+/** Sort key: a dot-path into the produced card (`ref`, `prompt`, `text`, `meta.confidence`). */
+export const SortSpecSchema = z
+  .object({ by: z.string().min(1), order: z.enum(['asc', 'desc']).default('asc') })
+  .strict();
+export type SortSpec = z.infer<typeof SortSpecSchema>;
+
+/** Body of POST /api/queues/:id/cards. Exactly one of paths / manifest / cards / from. */
 export const AddCardsRequestSchema = z
   .object({
+    /** Any JSON array (or object + `select`), JSONL, or CSV file, mapped with `map`. */
+    from: z.string().optional(),
+    /** dot-path to the array inside a JSON object, e.g. `data.pairs` */
+    select: z.string().optional(),
+    map: FieldMapSchema.optional(),
+    /** Applied to the produced cards, in order, before `limit`. Works with every source. */
+    sort: z.array(SortSpecSchema).optional(),
+    /** Keep only the first N cards (after sort). */
+    limit: z.number().int().positive().optional(),
+    /** Keep a uniform random sample of N cards (after sort, instead of limit when both given: sample wins). */
+    sample: z.number().int().positive().optional(),
     /** Absolute paths or globs; expanded server-side relative to `cwd`. */
     paths: z.array(z.string()).optional(),
     /** Path to a JSONL manifest; relative `src` inside resolve against the manifest's directory. */
@@ -339,6 +399,8 @@ export interface ReviewerProgress {
   judged: number;
   /** cards in the queue */
   total: number;
+  /** soft per-reviewer goal, or null; presentation only, never gates `next` */
+  target: number | null;
 }
 
 /** GET /api/r/:token */
@@ -351,6 +413,10 @@ export interface ReviewerQueueMeta {
   identity: Identity;
   status: QueueStatus;
   total: number;
+  /** the queue's default question, shown on the landing page ("You'll be asked: …") */
+  prompt: string | null;
+  /** soft per-reviewer goal, or null */
+  target: number | null;
   /** present when a valid reviewer cookie accompanied the request */
   reviewer: { id: string; name: string | null; judged: number } | null;
 }
@@ -456,6 +522,8 @@ export interface ResultsDocument {
     identity: Identity;
     order: Order;
     completion: Completion;
+    prompt: string | null;
+    target: number | null;
     status: QueueStatus;
     created_at: string;
     closed_at: string | null;

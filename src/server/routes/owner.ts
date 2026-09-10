@@ -140,6 +140,8 @@ export function ownerRoutes(deps: AppDeps): Hono {
       identity: config.identity,
       order: config.order,
       completion: config.completion,
+      prompt: config.prompt ?? null,
+      target: config.target ?? null,
       share_token: newShareToken(),
       created_at,
     });

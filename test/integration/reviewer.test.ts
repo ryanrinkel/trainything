@@ -53,6 +53,10 @@ interface SeedOptions {
   identity?: Identity;
   order?: Order;
   completion?: Completion;
+  /** queue-level default card prompt */
+  prompt?: string | null;
+  /** soft per-reviewer goal */
+  target?: number | null;
   closed?: boolean;
 }
 
@@ -74,6 +78,8 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
     identity: opts.identity ?? 'name_email',
     order: opts.order ?? 'coverage',
     completion: opts.completion ?? {},
+    prompt: opts.prompt ?? null,
+    target: opts.target ?? null,
     share_token: null,
     created_at: AT,
   });
@@ -263,6 +269,8 @@ describe('reviewer routes', () => {
       identity: 'name_email',
       status: 'open',
       total: 3,
+      prompt: null,
+      target: null,
       reviewer: null,
     } satisfies ReviewerQueueMeta);
   });
@@ -394,7 +402,7 @@ describe('reviewer routes', () => {
     expect(reason).toBe('seen_all');
 
     const done = await next(token, cookie);
-    expect(done).toEqual({ done: true, reason: 'seen_all', progress: { judged: 3, total: 3 } });
+    expect(done).toEqual({ done: true, reason: 'seen_all', progress: { judged: 3, total: 3, target: null } });
 
     const dup = await post(`/api/r/${token}/judge`, { card_id: cards[0]?.id, verdict: 'reject' }, cookie);
     expect(dup.status).toBe(409);
@@ -512,7 +520,7 @@ describe('reviewer routes', () => {
     expect(await next(token, third.cookie)).toEqual({
       done: true,
       reason: 'min_reviews',
-      progress: { judged: 0, total: 3 },
+      progress: { judged: 0, total: 3, target: null },
     });
   });
 
@@ -588,7 +596,7 @@ describe('reviewer routes', () => {
       media_url: `/api/r/${token}/media/i_q_card_s001`,
     });
     expect(image.card.prompt).toBe('Does the hair match the reference?');
-    expect(image.progress).toEqual({ judged: 0, total: 2 });
+    expect(image.progress).toEqual({ judged: 0, total: 2, target: null });
     expect(JSON.stringify(image)).not.toContain(sha);
 
     await post(`/api/r/${token}/judge`, { card_id: image.card.id, verdict: 'accept' }, cookie);
@@ -598,7 +606,7 @@ describe('reviewer routes', () => {
     expect(text.card.items[0]?.media_url).toBeNull();
     expect(text.card.items[0]?.bytes).toBeNull();
     expect(text.card.items[0]?.text).toBe('Ellis leans on the railing and says nothing.');
-    expect(text.progress).toEqual({ judged: 1, total: 2 });
+    expect(text.progress).toEqual({ judged: 1, total: 2, target: null });
   });
 
   // --- 11. undo ------------------------------------------------------------
@@ -609,12 +617,12 @@ describe('reviewer routes', () => {
     const cardId = cards[0]?.id;
 
     const judged = await post(`/api/r/${token}/judge`, { card_id: cardId, verdict: 'reject' }, cookie);
-    expect(await judged.json()).toMatchObject({ progress: { judged: 1, total: 1 } });
+    expect(await judged.json()).toMatchObject({ progress: { judged: 1, total: 1, target: null } });
     expect(await next(token, cookie)).toMatchObject({ done: true, reason: 'seen_all' });
 
     const undone = await post(`/api/r/${token}/undo`, { card_id: cardId }, cookie);
     expect(undone.status).toBe(200);
-    expect(await undone.json()).toEqual({ ok: true, progress: { judged: 0, total: 1 } });
+    expect(await undone.json()).toEqual({ ok: true, progress: { judged: 0, total: 1, target: null } });
 
     const served = await next(token, cookie);
     if (served.done) throw new Error('expected the card back');
@@ -629,6 +637,85 @@ describe('reviewer routes', () => {
     clock = new Date(clock.getTime() + 6_000);
     const res = await post(`/api/r/${token}/undo`, { card_id: cards[0]?.id }, cookie);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: false, progress: { judged: 1, total: 1 } });
+    expect(await res.json()).toEqual({ ok: false, progress: { judged: 1, total: 1, target: null } });
+  });
+
+  // --- 12. queue prompt and target -----------------------------------------
+
+  it('carries the queue prompt and target in the landing meta', async () => {
+    const { token } = await seedQueue({
+      id: 'q_meta_pt',
+      refs: ['s001'],
+      texts: [],
+      prompt: 'Is this on-model?',
+      target: 20,
+    });
+    const meta = (await (await get(`/api/r/${token}`)).json()) as ReviewerQueueMeta;
+    expect(meta.prompt).toBe('Is this on-model?');
+    expect(meta.target).toBe(20);
+  });
+
+  it('serves the queue prompt on a card that has none, and keeps a card its own', async () => {
+    // s001 carries 'Does the hair match the reference?'; line-1 carries none.
+    const { token } = await seedQueue({
+      id: 'q_prompt',
+      refs: ['s001'],
+      texts: ['line-1'],
+      order: 'fixed',
+      prompt: 'Is this on-model?',
+    });
+    const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+
+    const own = await next(token, cookie);
+    if (own.done) throw new Error('expected a card');
+    expect(own.card.prompt).toBe('Does the hair match the reference?');
+    await post(`/api/r/${token}/judge`, { card_id: own.card.id, verdict: 'accept' }, cookie);
+
+    const inherited = await next(token, cookie);
+    if (inherited.done) throw new Error('expected a card');
+    expect(inherited.card.ref).toBe('line-1');
+    // The server resolved the default; the SPA never sees null here.
+    expect(inherited.card.prompt).toBe('Is this on-model?');
+  });
+
+  it('leaves a card prompt null when neither the card nor the queue has one', async () => {
+    const { token } = await seedQueue({ id: 'q_noprompt', refs: [], texts: ['line-1'] });
+    const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+    const served = await next(token, cookie);
+    if (served.done) throw new Error('expected a card');
+    expect(served.card.prompt).toBeNull();
+  });
+
+  it('reports the target in progress through join, next, judge and undo', async () => {
+    const { token } = await seedQueue({ id: 'q_target', refs: ['s001', 's002'], texts: [], target: 2 });
+
+    // `join` answers with the reviewer only (JoinResponse), so the target the
+    // reviewer sees right after joining comes from the landing meta.
+    const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+    const meta = (await (await get(`/api/r/${token}`, cookie)).json()) as ReviewerQueueMeta;
+    expect(meta.target).toBe(2);
+
+    const served = await next(token, cookie);
+    if (served.done) throw new Error('expected a card');
+    expect(served.progress).toEqual({ judged: 0, total: 2, target: 2 });
+
+    const judged = await post(`/api/r/${token}/judge`, { card_id: served.card.id, verdict: 'accept' }, cookie);
+    expect(judged.status).toBe(200);
+    expect(await judged.json()).toMatchObject({ progress: { judged: 1, total: 2, target: 2 } });
+
+    const undone = await post(`/api/r/${token}/undo`, { card_id: served.card.id }, cookie);
+    expect(await undone.json()).toEqual({ ok: true, progress: { judged: 0, total: 2, target: 2 } });
+  });
+
+  it('keeps serving cards past the target: it never makes the queue done', async () => {
+    const { token } = await seedQueue({ id: 'q_soft', refs: ['s001', 's002', 's003'], texts: [], target: 1 });
+    const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+
+    const { refs, reason } = await judgeUntilDone(token, cookie);
+    expect(refs).toHaveLength(3);
+    expect(reason).toBe('seen_all');
+
+    const done = await next(token, cookie);
+    expect(done).toEqual({ done: true, reason: 'seen_all', progress: { judged: 3, total: 3, target: 1 } });
   });
 });

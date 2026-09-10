@@ -123,6 +123,8 @@ describe('owner routes', () => {
       identity: 'name_email',
       order: 'coverage',
       completion: {},
+      prompt: null,
+      target: null,
       status: 'open',
       closed_at: null,
       project: path.basename(process.cwd()),
@@ -148,6 +150,24 @@ describe('owner routes', () => {
       completion: { min_reviews_per_card: 2 },
       project: 'vn-sprites',
     });
+  });
+
+  it('stores the default prompt and the soft target', async () => {
+    const body = await createQueue({ prompt: 'Does the hair match the reference?', target: 20 });
+    expect(body.queue).toMatchObject({ prompt: 'Does the hair match the reference?', target: 20 });
+
+    // Not just echoed from the request: the row carries them.
+    const stored = await store.getQueue(body.queue_id);
+    expect(stored?.prompt).toBe('Does the hair match the reference?');
+    expect(stored?.target).toBe(20);
+  });
+
+  it('400s a target of 0 and a blank prompt', async () => {
+    for (const config of [{ target: 0 }, { target: -1 }, { target: 1.5 }, { prompt: '   ' }]) {
+      const res = await post('/api/queues', { title: 'Batch 07 sprites', ...config });
+      expect(res.status, JSON.stringify(config)).toBe(400);
+      expect(await res.json()).toHaveProperty('error');
+    }
   });
 
   it('400s a create without a title', async () => {

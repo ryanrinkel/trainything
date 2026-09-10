@@ -1,0 +1,56 @@
+[
+  {
+    "id": "p1",
+    "line": "\"You always say that,\" Ellis muttered.",
+    "context": "Mira had just promised to be careful.",
+    "confidence": 0.42,
+    "needs_review": false,
+    "chain_id": "ch-01",
+    "interlocutor": "Ellis"
+  },
+  {
+    "id": "p2",
+    "line": "\"Then say it back to me.\"",
+    "context": "Ellis waited by the door.",
+    "confidence": 0.91,
+    "needs_review": true,
+    "chain_id": "ch-01",
+    "interlocutor": "Mira"
+  },
+  {
+    "id": "p3",
+    "line": "\"Nobody's coming for us.\"",
+    "context": "The radio had been dead for six hours.",
+    "confidence": 0.15,
+    "needs_review": false,
+    "chain_id": "ch-02",
+    "interlocutor": "Ellis"
+  },
+  {
+    "id": "p4",
+    "line": "\"I counted three, not four.\"",
+    "context": "They watched the ridge through the scope.",
+    "confidence": 0.77,
+    "needs_review": true,
+    "chain_id": "ch-02",
+    "interlocutor": "Mira"
+  },
+  {
+    "id": "p5",
+    "line": "\"Keep the light off.\"",
+    "context": "Something moved in the yard.",
+    "confidence": 0.63,
+    "needs_review": false,
+    "chain_id": "ch-03",
+    "interlocutor": "Ellis"
+  },
+  {
+    "id": "p6",
+    "line": "\"That's not what you told the others.\"",
+    "context": "Mira had told the others nothing at all.",
+    "confidence": 0.3,
+    "needs_review": false,
+    "chain_id": "ch-03",
+    "interlocutor": "Mira"
+  }
+]

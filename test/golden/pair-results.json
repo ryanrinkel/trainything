@@ -9,6 +9,8 @@
     "identity": "name_email",
     "order": "fixed",
     "completion": {},
+    "prompt": null,
+    "target": null,
     "status": "open",
     "created_at": "2026-09-09T09:30:00.000Z",
     "closed_at": null,

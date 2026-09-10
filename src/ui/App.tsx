@@ -78,6 +78,7 @@ export function App() {
     feedback: meta?.feedback ?? 'optional',
     total: meta?.total ?? 0,
     initialJudged: meta?.reviewer?.judged ?? 0,
+    target: meta?.target ?? null,
     active: started && meta !== null,
     onUnauthorized,
   });
@@ -159,8 +160,15 @@ export function App() {
 
       {!started ? (
         <Landing meta={meta} busy={joinBusy} error={joinError} onJoin={onJoin} />
-      ) : flow.done !== null ? (
-        <Done reason={flow.done} judged={flow.progress.judged} title={meta.title} />
+      ) : flow.done !== null || flow.stoppedAtTarget ? (
+        // A server reason is final; stopping at the target is the reviewer's
+        // own call, so that one keeps a way back into the loop.
+        <Done
+          reason={flow.done ?? 'target'}
+          judged={flow.progress.judged}
+          title={meta.title}
+          onKeepGoing={flow.done === null ? flow.resumeFromTarget : undefined}
+        />
       ) : (
         <Review
           meta={meta}

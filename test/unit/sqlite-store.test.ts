@@ -1,7 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '../../src/core/ids.js';
 import { DuplicateJudgmentError, NotFoundError } from '../../src/core/model.js';
 import type { NewCard, NewJudgment, NewQueue, NewReviewer, Verdict } from '../../src/core/model.js';
+import { MIGRATIONS } from '../../src/infra/migrations.js';
 import { SqliteStore } from '../../src/infra/sqlite-store.js';
 
 const T0 = '2026-09-09T12:00:00.000Z';
@@ -18,6 +23,8 @@ function newQueue(over: Partial<NewQueue> = {}): NewQueue {
     identity: 'name_email',
     order: 'coverage',
     completion: {},
+    prompt: null,
+    target: null,
     share_token: null,
     created_at: T0,
     ...over,
@@ -103,6 +110,28 @@ describe('SqliteStore', () => {
     expect(second.closed_at).toBe('2026-09-09T13:00:00.000Z');
 
     await expect(store.closeQueue('q_missing', T0)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('round-trips the queue prompt and target, defaulting both to null', async () => {
+    const plain = await store.createQueue(newQueue());
+    expect(plain.prompt).toBeNull();
+    expect(plain.target).toBeNull();
+
+    const q = await store.createQueue(
+      newQueue({ prompt: 'Does the hair match the reference?', target: 20, share_token: 'tok_pt' }),
+    );
+    expect(q.prompt).toBe('Does the hair match the reference?');
+    expect(q.target).toBe(20);
+
+    // Every read path goes through toQueue, so check all three.
+    const fetched = await store.getQueue(q.id);
+    expect(fetched?.prompt).toBe('Does the hair match the reference?');
+    expect(fetched?.target).toBe(20);
+    expect(typeof fetched?.target).toBe('number');
+    const byToken = await store.getQueueByShareToken('tok_pt');
+    expect(byToken?.target).toBe(20);
+    const listed = (await store.listQueues()).find((row) => row.id === q.id);
+    expect(listed?.prompt).toBe('Does the hair match the reference?');
   });
 
   it('sets and looks up a share token', async () => {
@@ -325,5 +354,76 @@ describe('SqliteStore', () => {
 
   it('closes cleanly', async () => {
     await expect(store.close()).resolves.toBeUndefined();
+  });
+});
+
+describe('SqliteStore migrations', () => {
+  let dir: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'tt-migrate-'));
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('migrates a v2 database to v3 without losing rows', async () => {
+    const file = path.join(dir, 'v2.db');
+
+    // Build a database exactly as version 2 left it: the first two migrations,
+    // user_version = 2, and one queue row written by the old column list.
+    const old = new DatabaseSync(file);
+    for (const [i, sql] of MIGRATIONS.slice(0, 2).entries()) {
+      old.exec(sql);
+      old.exec(`PRAGMA user_version = ${i + 1}`);
+    }
+    old
+      .prepare(
+        `INSERT INTO queues
+           (id, owner_id, project, title, intro, mode, feedback, identity,
+            order_mode, completion_json, status, share_token, created_at, closed_at)
+         VALUES ('q_v2', 'local', 'sprites', 'Batch 07', NULL, 'single', 'optional',
+                 'name_email', 'coverage', '{}', 'open', 'tok_v2', ?, NULL)`,
+      )
+      .run(T0);
+    old.close();
+
+    const store = new SqliteStore(file);
+    try {
+      const version = store.db.prepare('PRAGMA user_version').get() as { user_version: number | bigint };
+      expect(Number(version.user_version)).toBe(MIGRATIONS.length);
+
+      const q = await store.getQueue('q_v2');
+      expect(q).toBeDefined();
+      expect(q?.title).toBe('Batch 07');
+      expect(q?.share_token).toBe('tok_v2');
+      // The new columns exist and read as null on a pre-existing row.
+      expect(q?.prompt).toBeNull();
+      expect(q?.target).toBeNull();
+
+      // The migrated database still takes new queues carrying both fields.
+      const fresh = await store.createQueue(newQueue({ id: 'q_v3', prompt: 'Ship it?', target: 5 }));
+      expect(fresh.prompt).toBe('Ship it?');
+      expect(fresh.target).toBe(5);
+    } finally {
+      await store.close();
+    }
+  });
+
+  it('is a no-op when reopening an up-to-date database', async () => {
+    const file = path.join(dir, 'current.db');
+    const first = new SqliteStore(file);
+    await first.createQueue(newQueue({ id: 'q_keep', prompt: 'Keep me', target: 3 }));
+    await first.close();
+
+    const second = new SqliteStore(file);
+    try {
+      const q = await second.getQueue('q_keep');
+      expect(q?.prompt).toBe('Keep me');
+      expect(q?.target).toBe(3);
+    } finally {
+      await second.close();
+    }
   });
 });

@@ -1,9 +1,15 @@
-import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ValidationError, type AddCardsRequest, type Mode, type NewCard } from '../../src/core/model.js';
+import {
+  AddCardsRequestSchema,
+  ValidationError,
+  type AddCardsRequest,
+  type Mode,
+  type NewCard,
+} from '../../src/core/model.js';
 import { expandPaths, ingestRequest, loadSidecars, materialize } from '../../src/infra/materialize.js';
 import { MemoryBlobMetaStore, MemoryBlobStore } from '../helpers/memory-blobs.js';
 
@@ -356,5 +362,141 @@ describe('ingestRequest dispatch', () => {
   it('resolves relative paths against req.cwd, not the server cwd', async () => {
     const { cards } = await ingest({ paths: ['s00*.png'], cwd: path.join(FIXTURES, 'sprites') });
     expect(cards).toHaveLength(9);
+  });
+});
+
+describe('ingest from a records file', () => {
+  it('maps a JSON array with a template, then sorts and limits it', async () => {
+    // The shape a review pass actually wants: flagged lines first, and among
+    // them the least confident first, three at a time.
+    const req = AddCardsRequestSchema.parse({
+      from: 'test/fixtures/from/pairs.json',
+      map: {
+        ref: '.id',
+        text: '{interlocutor} said: {context}\n\n>> {line}',
+        meta: ['.confidence', '.needs_review', '.chain_id'],
+      },
+      sort: [{ by: 'meta.needs_review', order: 'desc' }, { by: 'meta.confidence' }],
+      limit: 3,
+    });
+
+    const { cards, warnings } = await ingest(req);
+    expect(cards.map((c) => c.ref)).toEqual(['p4', 'p2', 'p3']);
+    expect(warnings).toEqual(['dropped 3 cards (limit/sample)']);
+
+    expect(cards[0]?.meta).toEqual({ confidence: 0.77, needs_review: true, chain_id: 'ch-02' });
+    expect(cards[2]?.meta).toEqual({ confidence: 0.15, needs_review: false, chain_id: 'ch-02' });
+    expect(cards[0]?.items[0]).toMatchObject({ kind: 'text', mime: 'text/plain', blob_sha: null });
+    expect(cards[0]?.items[0]?.text).toBe(
+      'Mira said: They watched the ridge through the scope.\n\n>> "I counted three, not four."',
+    );
+  });
+
+  it('reads chat-format JSONL with no map at all', async () => {
+    const { cards, warnings } = await ingest({ from: 'test/fixtures/from/chat.jsonl' });
+    expect(warnings).toEqual([]);
+    expect(cards.map((c) => c.ref)).toEqual(['dp-001', 'dp-002', 'dp-003']);
+    expect(cards[0]?.items[0]?.text).toBe(
+      'USER: Where did you put the maps?\n\nASSISTANT: Under the seat, where you left them.',
+    );
+    expect(cards[2]?.items[0]?.text).toContain('SYSTEM: Stay in character as Ellis.');
+    // nothing from the record is lost
+    expect(cards[0]?.meta).toEqual({ metadata: { pair_id: 'dp-001', chain_id: 'ch-01', confidence: 0.88 } });
+  });
+
+  it('reads a CSV with the default map, keeping the other columns in meta', async () => {
+    const { cards, warnings } = await ingest({ from: 'test/fixtures/from/rows.csv' });
+    expect(warnings).toEqual([]);
+    expect(cards).toHaveLength(4);
+    expect(cards.map((c) => c.ref)).toEqual(['r1', 'r2', 'r3', 'r4']);
+    expect(cards[0]?.items[0]?.text).toBe('Under the seat, where you left them.');
+    expect(cards[2]?.items[0]?.text).toBe('She said "nobody" and meant it.');
+    // CSV has no types: the score arrives as the string it was written as
+    expect(cards[0]?.meta).toEqual({ id: 'r1', score: '0.88' });
+  });
+
+  it('selects the array inside a nested JSON document', async () => {
+    const { cards } = await ingest({ from: 'test/fixtures/from/nested.json', select: 'data.pairs' });
+    expect(cards.map((c) => c.ref)).toEqual(['n1', 'n2']);
+    expect(cards[0]?.items[0]?.text).toContain('Hold the door');
+    expect(cards[1]?.meta).toEqual({ id: 'n2', confidence: 0.8 });
+  });
+
+  it('refuses a nested document without select, naming the keys', async () => {
+    await expect(ingest({ from: 'test/fixtures/from/nested.json' })).rejects.toThrow(ValidationError);
+    await expect(ingest({ from: 'test/fixtures/from/nested.json' })).rejects.toThrow(
+      /keys: generated_at, data.*pass select/,
+    );
+  });
+
+  it('names a from file that does not exist, and refuses two sources', async () => {
+    await expect(ingest({ from: 'test/fixtures/from/nope.json' })).rejects.toThrow(
+      /from: file not found: .*nope\.json/,
+    );
+    await expect(ingest({ from: 'test/fixtures/from/rows.csv', cards: [] })).rejects.toThrow(
+      /exactly one of paths, manifest, or cards/,
+    );
+  });
+
+  it('resolves a mapped relative src against the from file directory', async () => {
+    const dir = path.join(tmp, 'from-src');
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, 'a.png'), await readFile(path.join(FIXTURES, 'sprites/s010.png')));
+    await writeFile(path.join(dir, 'shots.json'), JSON.stringify([{ id: 'shot-1', src: 'a.png' }]));
+
+    const { cards } = await ingest({ from: path.join(dir, 'shots.json') });
+    expect(cards[0]?.ref).toBe('shot-1');
+    expect(cards[0]?.items[0]).toMatchObject({ kind: 'image', mime: 'image/png', width: 128, height: 96 });
+  });
+
+  it('maps pair-mode items out of one record', async () => {
+    const file = path.join(tmp, 'candidates.json');
+    await writeFile(
+      file,
+      JSON.stringify([{ id: 'p01', q: 'Which is more on-model?', a: 'first draft', b: 'second draft' }]),
+    );
+    const { cards } = await ingest(
+      {
+        from: file,
+        map: {
+          ref: '.id',
+          prompt: '.q',
+          items: [
+            { text: '.a', ref: 'a' },
+            { text: '.b', ref: 'b' },
+          ],
+        },
+      },
+      { mode: 'pair' },
+    );
+    expect(cards[0]?.prompt).toBe('Which is more on-model?');
+    expect(cards[0]?.items.map((i) => i.ref)).toEqual(['a', 'b']);
+    expect(cards[0]?.items.map((i) => i.text)).toEqual(['first draft', 'second draft']);
+  });
+});
+
+describe('sort, limit and sample on the other sources', () => {
+  it('samples a manifest source', async () => {
+    const { cards, warnings } = await ingest({ manifest: 'test/fixtures/candidates.jsonl', sample: 2 });
+    expect(cards).toHaveLength(2);
+    expect(warnings).toContain('dropped 10 cards (limit/sample)');
+  });
+
+  it('sorts the paths source by ref', async () => {
+    const { cards, warnings } = await ingest({
+      paths: ['test/fixtures/sprites/s01*.png'],
+      sort: [{ by: 'ref', order: 'desc' }],
+    });
+    expect(cards.map((c) => c.ref)).toEqual(['s012.png', 's011.png', 's010.png']);
+    expect(warnings).toEqual([]);
+  });
+
+  it('limits inline cards and says how many it dropped', async () => {
+    const { cards, warnings } = await ingest({
+      cards: [{ text: 'one' }, { text: 'two' }, { text: 'three' }],
+      limit: 1,
+    });
+    expect(cards).toHaveLength(1);
+    expect(warnings).toEqual(['dropped 2 cards (limit/sample)']);
   });
 });

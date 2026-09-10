@@ -1,0 +1,3 @@
+{"messages":[{"role":"user","content":"Where did you put the maps?"},{"role":"assistant","content":"Under the seat, where you left them."}],"metadata":{"pair_id":"dp-001","chain_id":"ch-01","confidence":0.88}}
+{"messages":[{"role":"user","content":"Are we still going north?"},{"role":"assistant","content":"North until the river, then we decide."}],"metadata":{"pair_id":"dp-002","chain_id":"ch-01","confidence":0.51}}
+{"messages":[{"role":"system","content":"Stay in character as Ellis."},{"role":"user","content":"You're quiet tonight."},{"role":"assistant","content":"I'm counting the ones who aren't."}],"metadata":{"pair_id":"dp-003","chain_id":"ch-02","confidence":0.72}}

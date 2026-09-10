@@ -20,6 +20,18 @@
  * rejection, it is a preference -- so a pair queue set to `on_reject` behaves
  * exactly like `optional`. Nothing gates the loop and a note can still be
  * attached to either choice.
+ *
+ * The target
+ * ----------
+ * A queue may carry a soft per-reviewer target. It is presentation only: the
+ * server never stops serving cards for it, so this hook only marks the
+ * *crossing*. The first time `judged` reaches the target inside one session
+ * `targetReached` goes true and the Review screen shows an interstitial where
+ * the next card would be -- the card itself is already loaded behind it.
+ * `acknowledgeTarget` puts it away for the rest of the session (it can only
+ * fire once), `stopAtTarget` ends the session locally, and `resumeFromTarget`
+ * walks that back. A reviewer who arrives already past the target never sees
+ * it: crossing, not state.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
@@ -38,6 +50,8 @@ export interface JudgeFlowOptions {
   feedback: Feedback;
   total: number;
   initialJudged: number;
+  /** the queue's soft per-reviewer goal, or null */
+  target: number | null;
   /** false while the reviewer is on the landing screen */
   active: boolean;
   /** the cookie went away: back to the landing screen */
@@ -68,6 +82,16 @@ export interface JudgeFlow {
   choose: (verdict: Verdict) => void;
   sendNote: () => void;
   skipNote: () => void;
+  /** the target was just crossed: the interstitial stands in for the next card */
+  targetReached: boolean;
+  /** Keep going: put the interstitial away for the rest of the session */
+  acknowledgeTarget: () => void;
+  /** I'm done: end the session locally, without telling the server anything */
+  stopAtTarget: () => void;
+  /** true while the reviewer has stopped at the target; a server `done` wins */
+  stoppedAtTarget: boolean;
+  /** Actually, keep going: back into the loop from the Done screen */
+  resumeFromTarget: () => void;
 }
 
 function now(): number {
@@ -75,10 +99,14 @@ function now(): number {
 }
 
 export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
-  const { token, mode, feedback, total, initialJudged, active, onUnauthorized } = options;
+  const { token, mode, feedback, total, initialJudged, target, active, onUnauthorized } = options;
 
   const [card, setCard] = useState<ReviewerCard | null>(null);
-  const [progress, setProgress] = useState<ReviewerProgress>({ judged: initialJudged, total });
+  const [progress, setProgress] = useState<ReviewerProgress>({
+    judged: initialJudged,
+    total,
+    target,
+  });
   const [done, setDone] = useState<DoneReason | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -86,12 +114,18 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [pending, setPending] = useState<Verdict | null>(null);
+  const [targetReached, setTargetReached] = useState(false);
+  const [stoppedAtTarget, setStoppedAtTarget] = useState(false);
 
   const lock = useRef(false);
   const shownAt = useRef(now());
   const pendingMs = useRef(0);
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
+  // null before the first progress that names a target; true while the reviewer
+  // is below it; false once it has fired, or once we have seen that they walked
+  // in already past it.
+  const armed = useRef<boolean | null>(null);
 
   /** `on_reject` only gates a real rejection, so single mode only. */
   const gatesVerdict = useCallback(
@@ -188,9 +222,25 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   // until the first `next` response carries the authoritative progress.
   useEffect(() => {
     setProgress((current) =>
-      current.total === 0 && total > 0 ? { judged: initialJudged, total } : current,
+      current.total === 0 && (total > 0 || target !== null)
+        ? { judged: initialJudged, total, target }
+        : current,
     );
-  }, [initialJudged, total]);
+  }, [initialJudged, target, total]);
+
+  // The target crossing. Every `progress` here came from the server (or the
+  // seed above), so this watches the real count and nothing else.
+  useEffect(() => {
+    const goal = progress.target;
+    if (goal === null || goal <= 0) return;
+    if (armed.current === null) {
+      armed.current = progress.judged < goal;
+      return;
+    }
+    if (!armed.current || progress.judged < goal) return;
+    armed.current = false;
+    setTargetReached(true);
+  }, [progress]);
 
   // Leaving the loop (a 401 sent us back to the landing screen) drops the
   // card, so re-entering always asks the server for a fresh one rather than
@@ -202,6 +252,8 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     setNoteOpen(false);
     setNoteText('');
     setPending(null);
+    setTargetReached(false);
+    setStoppedAtTarget(false);
   }, [active]);
 
   // First card, and re-entry after the landing screen.
@@ -257,6 +309,22 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     setPending(null);
   }, []);
 
+  /** Keep going. `armed` is already spent, so this is the last time it shows. */
+  const acknowledgeTarget = useCallback((): void => {
+    setTargetReached(false);
+  }, []);
+
+  const stopAtTarget = useCallback((): void => {
+    setTargetReached(false);
+    setStoppedAtTarget(true);
+  }, []);
+
+  // The card behind the interstitial was never dropped, so coming back is a
+  // screen change, not a request.
+  const resumeFromTarget = useCallback((): void => {
+    setStoppedAtTarget(false);
+  }, []);
+
   const noteGating = pending !== null && noteOpen;
   const noteLabel = noteGating
     ? feedback === 'required'
@@ -284,5 +352,10 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     choose,
     sendNote,
     skipNote,
+    targetReached,
+    acknowledgeTarget,
+    stopAtTarget,
+    stoppedAtTarget,
+    resumeFromTarget,
   };
 }

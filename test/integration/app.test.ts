@@ -69,6 +69,8 @@ describe('createApp', () => {
       identity: 'name_email',
       order: 'coverage',
       completion: {},
+      prompt: null,
+      target: null,
       share_token: null,
       created_at: '2026-09-09T12:00:00.000Z',
     });

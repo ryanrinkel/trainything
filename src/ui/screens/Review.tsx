@@ -6,10 +6,16 @@
  * Keyboard: left = reject (A in pair mode), right = accept (B), S = skip,
  * N = open a note, Enter = send the note (Shift+Enter is a newline),
  * ? = show the intro again, Escape = close the intro or the note.
+ *
+ * When the soft target is crossed an interstitial takes the card's place for
+ * one beat -- Enter, or Keep going, and the card that was already loaded is
+ * back. Verdict keys are ignored while it stands, so nobody judges the card
+ * they cannot see.
  */
 import { useEffect, useRef } from 'react';
 import type { ReviewerQueueMeta, Verdict } from '../../core/model.js';
 import { Media } from '../media/Media.js';
+import { progressLabel } from '../progress.js';
 import { useKeys } from '../useKeys.js';
 import type { JudgeFlow } from '../useJudgeFlow.js';
 
@@ -36,7 +42,7 @@ export function Review({
     if (flow.noteOpen) noteRef.current?.focus();
   }, [flow.noteOpen, card?.id]);
 
-  const locked = introOpen || flow.noteGating;
+  const locked = introOpen || flow.noteGating || flow.targetReached;
 
   useKeys({
     ArrowLeft: (event) => {
@@ -54,7 +60,7 @@ export function Review({
       flow.choose('skip');
     },
     n: (event) => {
-      if (introOpen) return;
+      if (introOpen || flow.targetReached) return;
       event.preventDefault();
       flow.openNote();
     },
@@ -63,8 +69,15 @@ export function Review({
       else onOpenIntro();
     },
     Enter: (event) => {
-      // Only the note field submits on Enter; Shift+Enter stays a newline.
       if (event.shiftKey) return;
+      // The interstitial owns Enter while it is up: keep going. The intro
+      // sheet sits above it, so an open sheet keeps its own Enter.
+      if (flow.targetReached && !introOpen) {
+        event.preventDefault();
+        flow.acknowledgeTarget();
+        return;
+      }
+      // Otherwise only the note field submits on Enter; Shift+Enter stays a newline.
       if (document.activeElement !== noteRef.current) return;
       event.preventDefault();
       flow.sendNote();
@@ -78,9 +91,9 @@ export function Review({
     },
   });
 
-  const { judged, total } = flow.progress;
-  const percent = total > 0 ? Math.min(100, Math.round((judged / total) * 100)) : 0;
-  const controlsDisabled = flow.busy || card === null || flow.noteGating;
+  const { judged, target } = flow.progress;
+  const { text, percent, suffix } = progressLabel(flow.progress);
+  const controlsDisabled = flow.busy || card === null || flow.noteGating || flow.targetReached;
   const noteEmpty = flow.noteText.trim() === '';
 
   return (
@@ -88,7 +101,8 @@ export function Review({
       <header className="topbar">
         <div className="progress">
           <div className="progress-text">
-            {judged} / {total}
+            {text}
+            {suffix ? <span className="progress-total">{suffix}</span> : null}
           </div>
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${percent}%` }} />
@@ -106,7 +120,25 @@ export function Review({
       </header>
 
       <section className="card">
-        {card === null ? (
+        {flow.targetReached ? (
+          <div className="target-hit" role="group" aria-label="Target reached">
+            <p className="target-hit-copy">{`That's ${target ?? judged}. Thank you.`}</p>
+            <p className="target-hit-count">{judged === 1 ? '1 judged' : `${judged} judged`}</p>
+            <div className="target-hit-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={flow.acknowledgeTarget}
+                autoFocus
+              >
+                Keep going
+              </button>
+              <button type="button" className="btn btn-quiet" onClick={flow.stopAtTarget}>
+                I&rsquo;m done
+              </button>
+            </div>
+          </div>
+        ) : card === null ? (
           <p className="muted">{flow.loading ? 'Loading...' : ''}</p>
         ) : (
           <>
@@ -121,7 +153,7 @@ export function Review({
         )}
       </section>
 
-      {flow.noteOpen ? (
+      {flow.noteOpen && !flow.targetReached ? (
         <section className={`note${flow.noteGating ? ' note-gating' : ''}`}>
           <label className="note-label" htmlFor="note-field">
             {flow.noteLabel}

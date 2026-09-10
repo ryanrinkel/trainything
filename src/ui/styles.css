@@ -163,6 +163,12 @@ body {
   font-size: 15px;
 }
 
+.ask {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
 .join {
   display: flex;
   flex-direction: column;
@@ -295,6 +301,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.progress-total {
+  margin-left: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
 .progress-track {
   margin-top: 5px;
   height: 3px;
@@ -364,6 +377,49 @@ body {
   min-height: 60px;
   font-size: 15px;
   color: var(--muted);
+}
+
+/* -------------------------------------------------- target interstitial */
+
+.target-hit {
+  width: 100%;
+  max-width: 30rem;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px var(--shadow);
+  text-align: center;
+}
+
+.target-hit-copy {
+  margin: 0;
+  font-size: 20px;
+}
+
+.target-hit-count {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.target-hit-actions {
+  width: 100%;
+  max-width: 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.target-hit-actions .btn {
+  width: 100%;
 }
 
 /* ------------------------------------------------------------------ note */
@@ -649,6 +705,12 @@ img.pixelated {
   font-size: 15px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.done-resume {
+  align-self: center;
+  min-width: 14rem;
+  color: var(--link);
 }
 
 /* ---------------------------------------------------------------- banner */

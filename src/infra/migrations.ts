@@ -84,4 +84,10 @@ export const MIGRATIONS: string[] = [
   // 002 — remember the last public URL so `share` can warn when a link died
   // with the daemon (design §14 q5, plan P4).
   `ALTER TABLE queues ADD COLUMN public_url TEXT;`,
+  // 003 — queue-level default card prompt and soft per-reviewer target.
+  // `db.exec` runs every statement in the string (migration 001 relies on it).
+  `
+  ALTER TABLE queues ADD COLUMN prompt TEXT;
+  ALTER TABLE queues ADD COLUMN target INTEGER;
+  `,
 ];

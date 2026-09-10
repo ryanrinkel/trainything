@@ -22,6 +22,8 @@ import { ValidationError } from '../core/model.js';
 import type { Store } from '../core/store.js';
 import { blobSha, isBlobSrc, isHttpSrc, normalizeCards, type NormalizedItem } from '../core/ingest/inline.js';
 import { parseManifest } from '../core/ingest/manifest.js';
+import { mapRecords, parseCsv, selectArray } from '../core/ingest/mapping.js';
+import { limitCards, sortCards } from '../core/ingest/order.js';
 import { cardsFromPaths, mimeForPath, DEFAULT_MIME } from '../core/ingest/paths.js';
 import { LARGE_ITEM_BYTES, probeImage, probeMedia } from './probe.js';
 
@@ -330,9 +332,66 @@ export async function materialize(args: {
   return { cards, warnings };
 }
 
+// ---------------------------------------------------------------------------
+// `from`: any JSON array / JSONL / CSV file (design §8.6)
+// ---------------------------------------------------------------------------
+
+/** One JSON value per line. Blank lines are skipped; a bad line names itself. */
+function parseJsonLines(text: string, filename: string): unknown[] {
+  const records: unknown[] = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i] ?? '';
+    if (raw.trim() === '') continue;
+    try {
+      records.push(JSON.parse(raw));
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      throw new ValidationError(`${filename}:${i + 1}: ${reason}`);
+    }
+  }
+  return records;
+}
+
+function parseJsonDoc(text: string, filename: string, select?: string): unknown[] {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new ValidationError(`${filename}: ${reason}`);
+  }
+  return selectArray(doc, select);
+}
+
+/**
+ * Extension picks the parser; an unknown extension tries JSON, then JSONL,
+ * before giving up — an extractor that writes `pairs.out` should still work.
+ */
+export function parseRecords(text: string, filename: string, select?: string): unknown[] {
+  const ext = path.extname(filename).toLowerCase();
+  if (ext === '.jsonl' || ext === '.ndjson') return parseJsonLines(text, filename);
+  if (ext === '.csv') return parseCsv(text);
+  if (ext === '.json') return parseJsonDoc(text, filename, select);
+
+  try {
+    return selectArray(JSON.parse(text), select);
+  } catch (err) {
+    // A valid JSON document that is not an array is the caller's problem, not
+    // a parser guess gone wrong.
+    if (err instanceof ValidationError) throw err;
+  }
+  try {
+    return parseJsonLines(text, filename);
+  } catch {
+    throw new ValidationError(`from: cannot parse ${filename} — expected a JSON array, JSONL, or CSV file`);
+  }
+}
+
 /**
  * The `POST /api/queues/:id/cards` body (design §11.3) in one call: pick the
- * ingest path, resolve it against the caller's cwd, materialise.
+ * ingest path, resolve it against the caller's cwd, order and thin the cards,
+ * materialise.
  */
 export async function ingestRequest(args: {
   req: AddCardsRequest;
@@ -344,9 +403,11 @@ export async function ingestRequest(args: {
   fetchImpl?: typeof fetch;
 }): Promise<{ cards: NewCard[]; warnings: string[] }> {
   const { req } = args;
-  const given = [req.paths, req.manifest, req.cards].filter((v) => v !== undefined);
+  const given = [req.paths, req.manifest, req.cards, req.from].filter((v) => v !== undefined);
   if (given.length !== 1) {
-    throw new ValidationError('add cards: give exactly one of paths, manifest, or cards');
+    throw new ValidationError(
+      'add cards: give exactly one of paths, manifest, or cards — or from, for a JSON array / JSONL / CSV file',
+    );
   }
 
   const cwd = req.cwd ?? args.serverCwd;
@@ -367,10 +428,35 @@ export async function ingestRequest(args: {
     if (text === undefined) throw new ValidationError(`manifest not found: ${abs}`);
     inputs = parseManifest(text, { filename: abs });
     baseDir = path.dirname(abs);
+  } else if (req.from !== undefined) {
+    const abs = path.resolve(cwd, req.from);
+    const text = await readFile(abs, 'utf8').catch(() => undefined);
+    if (text === undefined) throw new ValidationError(`from: file not found: ${abs}`);
+    const records = parseRecords(text, abs, req.select);
+    const mapped = mapRecords(records, req.map, { mode: args.mode });
+    warnings.push(...mapped.warnings);
+    inputs = mapped.cards;
+    // Same rule as a manifest: relative srcs belong to the file that named them.
+    baseDir = path.dirname(abs);
   } else {
     inputs = req.cards ?? [];
     baseDir = cwd;
   }
+
+  if (req.from === undefined) {
+    if (req.map !== undefined) warnings.push('map applies to `from` only and was ignored');
+    if (req.select !== undefined) warnings.push('select applies to `from` only and was ignored');
+  }
+
+  // sort / limit / sample apply to every source, before anything is fetched.
+  inputs = sortCards(inputs, req.sort);
+  const thinned = limitCards(inputs, {
+    ...(req.limit !== undefined ? { limit: req.limit } : {}),
+    ...(req.sample !== undefined ? { sample: req.sample } : {}),
+    random: Math.random,
+  });
+  if (thinned.dropped > 0) warnings.push(`dropped ${thinned.dropped} cards (limit/sample)`);
+  inputs = thinned.cards;
 
   const result = await materialize({
     inputs,

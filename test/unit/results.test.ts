@@ -80,11 +80,28 @@ describe('buildResults', () => {
       identity: 'name_email',
       order: 'coverage',
       completion: { min_reviews_per_card: 2 },
+      prompt: null,
+      target: null,
       status: 'closed',
       created_at: '2026-09-09T09:00:00.000Z',
       closed_at: '2026-09-09T12:00:00.000Z',
       project: 'vn-sprites',
     });
+  });
+
+  it('carries the queue prompt and target, and echoes each card prompt as stored', () => {
+    const f = pairFixture();
+    const doc = buildResults({
+      ...f,
+      queue: { ...f.queue, prompt: 'Which is more on-model?', target: 20 },
+      itemSrc: fixtureItemSrc,
+    });
+    expect(doc.queue.prompt).toBe('Which is more on-model?');
+    expect(doc.queue.target).toBe(20);
+    // p03 has no prompt of its own: the queue default applied when it was
+    // reviewed, but results echo what was stored rather than resolving it.
+    expect(doc.cards.find((c) => c.ref === 'p03')?.prompt).toBeNull();
+    expect(doc.cards.find((c) => c.ref === 'p01')?.prompt).toBe('Which is more on-model?');
   });
 
   it('orders reviewers by first judgment, not by input order', () => {

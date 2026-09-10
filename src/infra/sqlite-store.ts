@@ -87,6 +87,8 @@ function toQueue(r: Row): Queue {
     identity: str(r['identity']) as Identity,
     order: str(r['order_mode']) as Order,
     completion: completion(r['completion_json']),
+    prompt: strOrNull(r['prompt']),
+    target: numOrNull(r['target']),
     status: str(r['status']) as QueueStatus,
     share_token: strOrNull(r['share_token']),
     public_url: strOrNull(r['public_url']),
@@ -187,8 +189,9 @@ export class SqliteStore implements Store {
       .prepare(
         `INSERT INTO queues
            (id, owner_id, project, title, intro, mode, feedback, identity,
-            order_mode, completion_json, status, share_token, created_at, closed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
+            order_mode, completion_json, prompt, target, status, share_token,
+            created_at, closed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
       )
       .run(
         q.id,
@@ -201,6 +204,8 @@ export class SqliteStore implements Store {
         q.identity,
         q.order,
         JSON.stringify(q.completion ?? {}),
+        q.prompt,
+        q.target,
         q.share_token,
         q.created_at,
       );

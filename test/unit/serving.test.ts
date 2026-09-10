@@ -25,6 +25,8 @@ function makeQueue(over: Partial<Queue> = {}): Queue {
     identity: 'name_email',
     order: 'coverage',
     completion: {},
+    prompt: null,
+    target: null,
     status: 'open',
     share_token: null,
     public_url: null,

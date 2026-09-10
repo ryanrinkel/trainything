@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-09-01T10:00:00Z",
+  "data": {
+    "pairs": [
+      { "id": "n1", "line": "\"Hold the door.\"", "confidence": 0.5 },
+      { "id": "n2", "line": "\"It's already held.\"", "confidence": 0.8 }
+    ]
+  }
+}

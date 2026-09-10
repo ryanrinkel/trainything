@@ -4,6 +4,10 @@
  * A stranger has to understand the job before the first card, so the button is
  * followed by a single plain sentence naming the controls -- design 3, goal 2:
  * zero training, like a CAPTCHA.
+ *
+ * Two quiet lines come from the queue itself: its default question, so nobody
+ * meets it for the first time on a card, and its target, phrased as an amount
+ * of work rather than a quota -- it never blocks anything.
  */
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -33,6 +37,17 @@ export function Landing({
       ? 'Pick A or B for each one. \u2190 \u2192 on a keyboard.'
       : 'Accept or reject each one. \u2190 \u2192 on a keyboard.';
 
+  const target = meta.target !== null && meta.target > 0 ? meta.target : null;
+  const judged = meta.reviewer?.judged ?? 0;
+  const targetLine =
+    target === null
+      ? null
+      : judged >= target
+        ? `You're past ${target}. Stop whenever you like.`
+        : judged > 0
+          ? `About ${target - judged} more to go through. Stop whenever you like.`
+          : `About ${target} to go through. Stop whenever you like.`;
+
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     if (busy || closed) return;
@@ -53,6 +68,8 @@ export function Landing({
         ) : null}
 
         <IntroBody intro={meta.intro} />
+
+        {meta.prompt ? <p className="ask">{`You'll be asked: ${meta.prompt}`}</p> : null}
 
         {closed ? null : (
           <form className="join" onSubmit={submit}>
@@ -97,6 +114,7 @@ export function Landing({
             ) : null}
 
             <p className="howto">{howTo}</p>
+            {targetLine ? <p className="howto">{targetLine}</p> : null}
           </form>
         )}
       </div>

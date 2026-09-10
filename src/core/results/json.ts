@@ -119,6 +119,8 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
     return {
       id: card.id,
       ref: card.ref,
+      // The card's own stored prompt, echoed as stored: null means the queue's
+      // default (`queue.prompt`) applied — resolving it here would erase that.
       prompt: card.prompt,
       meta: card.meta,
       items,
@@ -174,6 +176,8 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       identity: input.queue.identity,
       order: input.queue.order,
       completion: normaliseCompletion(input.queue.completion),
+      prompt: input.queue.prompt,
+      target: input.queue.target,
       status: input.queue.status,
       created_at: input.queue.created_at,
       closed_at: input.queue.closed_at,
