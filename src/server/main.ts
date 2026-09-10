@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
+import { CloudflaredTunnel } from '../infra/cloudflared.js';
 import { DiskBlobStore } from '../infra/disk-blobs.js';
 import { ensureHome } from '../infra/home.js';
 import { SqliteStore } from '../infra/sqlite-store.js';
@@ -43,12 +44,15 @@ export async function startServer(opts: {
   const home = ensureHome(opts.home);
   const store = new SqliteStore(home.dbPath);
   const blobs = new DiskBlobStore(home.blobsDir);
+  // Lazy: nothing is downloaded or spawned until the first `share` calls
+  // start(). Tunnel lifetime = daemon lifetime (design §14 q5).
+  const tunnel = new CloudflaredTunnel({ binDir: home.binDir });
   const localUrl = `http://${opts.bind}:${opts.port}`;
 
   const deps: AppDeps = {
     store,
     blobs,
-    tunnel: null, // P4 wires infra/cloudflared.ts here.
+    tunnel,
     ownerToken: home.config.owner_token,
     cookieSecret: home.config.cookie_secret,
     uiDir: resolveUiDir(),
@@ -66,6 +70,7 @@ export async function startServer(opts: {
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
     });
+    await tunnel.stop();
     await store.close();
   };
 
