@@ -1,0 +1,211 @@
+/**
+ * The wizard is the front door for a person who has not read anything, so the
+ * questions themselves are the product: this pins the exact wording and the
+ * exact request bodies each set of answers produces. `WizardIO` is scripted,
+ * so a test answers the way a person would — including by pressing Enter.
+ */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { runWizard, type WizardIO } from '../../src/cli/wizard.js';
+
+const PAIRS = path.join(fileURLToPath(new URL('../..', import.meta.url)), 'test/fixtures/from/pairs.json');
+
+/** Answers are consumed in order; Enter is ''. */
+function scripted(answers: string[], records: unknown[] = []) {
+  const asked: string[] = [];
+  const said: string[] = [];
+  let next = 0;
+  const io: WizardIO = {
+    async ask(question) {
+      asked.push(question);
+      const answer = answers[next++];
+      if (answer === undefined) throw new Error(`no scripted answer for: ${question}`);
+      return answer;
+    },
+    say(line) {
+      said.push(line);
+    },
+    async readRecords() {
+      return records;
+    },
+  };
+  return { io, asked, said };
+}
+
+const COMMON = [
+  'Title for this queue:',
+  'Judge one thing at a time, or two side by side? [one/two]',
+  'The question to ask on every card (Enter for none):',
+  'What counts as a yes? One or two sentences the reviewer will read (Enter to skip, or a path to a .md file):',
+  'Ask reviewers why? [never/optional/on-reject/always]',
+  'Ask reviewers for a name and email? [Y/n]',
+  'Keep cards in file order? [y/N]',
+  'How many people should see each card before it counts as done? [no minimum]',
+  'Thank each reviewer after how many cards? [no target]',
+  'Where is the data? [folder/manifest/file/skip]',
+];
+
+describe('runWizard', () => {
+  it('takes Enter for every default and a folder of files', async () => {
+    const { io, asked } = scripted([
+      'Batch 07 sprites', // title
+      '', // one thing at a time
+      '', // no question
+      '', // no intro
+      '', // notes optional
+      '', // name + email
+      '', // not file order
+      '', // no minimum
+      '', // no target
+      'folder',
+      './out/batch-07',
+      '', // open the page
+    ]);
+
+    const result = await runWizard(io);
+
+    expect(asked).toEqual([...COMMON, 'Path:', 'Open the review page when done? [Y/n]']);
+    expect(result.config).toEqual({
+      title: 'Batch 07 sprites',
+      mode: 'single',
+      feedback: 'optional',
+      identity: 'name_email',
+      order: 'coverage',
+    });
+    expect(result.add).toEqual({ paths: ['./out/batch-07'] });
+    expect(result.openAfter).toBe(true);
+  });
+
+  it('maps a records file, and shows what it found in it', async () => {
+    const records = JSON.parse(await readFile(PAIRS, 'utf8')) as unknown[];
+    const { io, asked, said } = scripted(
+      [
+        'Ellis dialogue candidates',
+        'one',
+        'Is this really Ellis speaking?',
+        '', // no intro
+        'on-reject',
+        'n', // anonymous
+        'y', // file order
+        '2', // two reviews per card
+        '50', // thank them after 50
+        'file',
+        'test/fixtures/from/pairs.json',
+        'line', // the text
+        'id', // the ref
+        'all', // keep every field as meta
+        'confidence', // sort by the tool's own score
+        '3', // cap
+        'y', // open the page
+      ],
+      records,
+    );
+
+    const result = await runWizard(io);
+
+    expect(said[0]).toBe(
+      'Found 6 records. Fields in the first one: id, line, context, confidence, needs_review, chain_id, interlocutor',
+    );
+    expect(asked).toEqual([
+      ...COMMON,
+      'Path to the JSON, JSONL or CSV:',
+      'Which field is the text to judge? [line]',
+      'Which field is the id? [id]',
+      'Keep which fields as metadata? [all]',
+      'Sort by a field? [none]',
+      'Cap at how many cards? [all]',
+      'Open the review page when done? [Y/n]',
+    ]);
+    expect(result.config).toEqual({
+      title: 'Ellis dialogue candidates',
+      mode: 'single',
+      feedback: 'on_reject',
+      identity: 'anonymous',
+      order: 'fixed',
+      prompt: 'Is this really Ellis speaking?',
+      completion: { min_reviews_per_card: 2 },
+      target: 50,
+    });
+    expect(result.add).toEqual({
+      from: 'test/fixtures/from/pairs.json',
+      map: { text: '.line', ref: '.id', meta: ['*'] },
+      sort: [{ by: 'meta.confidence', order: 'asc' }],
+      limit: 3,
+    });
+    expect(result.openAfter).toBe(true);
+  });
+
+  it('asks for both sides in two-up mode', async () => {
+    const records = JSON.parse(await readFile(PAIRS, 'utf8')) as unknown[];
+    const { io, asked } = scripted(
+      [
+        'A or B',
+        'two',
+        'Which reply is better?',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        'file',
+        'test/fixtures/from/pairs.json',
+        'line', // side A
+        'context', // side B
+        'id',
+        'confidence,needs_review', // a named list, not everything
+        'needs_review desc',
+        '', // no cap
+        'n', // do not open the page
+      ],
+      records,
+    );
+
+    const result = await runWizard(io);
+
+    expect(asked).toContain('Field for A:');
+    expect(asked).toContain('Field for B:');
+    expect(result.config.mode).toBe('pair');
+    expect(result.add).toEqual({
+      from: 'test/fixtures/from/pairs.json',
+      map: {
+        items: [{ text: '.line' }, { text: '.context' }],
+        ref: '.id',
+        meta: ['.confidence', '.needs_review'],
+      },
+      sort: [{ by: 'meta.needs_review', order: 'desc' }],
+    });
+    expect(result.openAfter).toBe(false);
+  });
+
+  it('re-asks for a title rather than making one up', async () => {
+    const { io, asked, said } = scripted([
+      '', // Enter on a required question
+      '   ', // whitespace is not a title either
+      'Finally a title',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'skip',
+      '',
+    ]);
+
+    const result = await runWizard(io);
+
+    expect(asked.slice(0, 3)).toEqual([
+      'Title for this queue:',
+      'Title for this queue:',
+      'Title for this queue:',
+    ]);
+    expect(said).toContain('  this one is needed');
+    expect(result.config.title).toBe('Finally a title');
+    expect(result.add).toBeNull();
+  });
+});

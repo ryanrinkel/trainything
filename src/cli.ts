@@ -8,8 +8,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineCommand, runMain } from 'citty';
 import { connect, OwnerClient, type ClientOptions } from './client.js';
+import { buildFieldMap, parseCount, parseSortSpec } from './cli/args.js';
 import { parseManifest } from './core/ingest/manifest.js';
-import { RESULT_FORMATS, type QueueStatusResponse, type ResultFormat } from './core/model.js';
+import {
+  RESULT_FORMATS,
+  type AddCardsRequest,
+  type QueueConfigInput,
+  type QueueStatusResponse,
+  type ResultFormat,
+} from './core/model.js';
 import { spawnDaemon } from './infra/daemon.js';
 import { ensureHome, resolveHome } from './infra/home.js';
 import { version } from './infra/version.js';
@@ -156,23 +163,34 @@ const serve = defineCommand({
 // ---------------------------------------------------------------------------
 
 const create = defineCommand({
-  meta: { name: 'create', description: 'Create a review queue' },
+  meta: { name: 'create', description: 'Create a review queue (no --title in a terminal: guided setup)' },
   args: {
     ...serverArgs,
-    title: { type: 'string', description: 'Queue title (shown to reviewers)', required: true },
+    title: { type: 'string', description: 'Queue title (shown to reviewers)' },
+    prompt: { type: 'string', description: 'The question asked on every card ("Is this really Holmes speaking?")' },
     intro: { type: 'string', description: 'Markdown intro: a file path or the text itself' },
     mode: { type: 'string', description: 'single | pair' },
     feedback: { type: 'string', description: 'off | optional | on_reject | required' },
     identity: { type: 'string', description: 'name_email | anonymous' },
     order: { type: 'string', description: 'coverage | fixed' },
     'min-reviews': { type: 'string', description: 'Reviews required per card before the queue is done' },
+    target: { type: 'string', description: 'Soft per-reviewer goal: thank the reviewer after this many cards' },
     deadline: { type: 'string', description: 'ISO datetime after which the queue is done' },
     public: { type: 'boolean', description: 'Start a tunnel and return a public link', default: false },
     project: { type: 'string', description: 'Project tag (default: the current directory name)' },
+    wizard: { type: 'boolean', description: 'Ask the questions instead of taking flags', default: false },
     json: { type: 'boolean', description: 'Print the raw JSON response', default: false },
   },
   async run({ args }) {
+    // No title and a human at the keyboard: ask rather than fail. `--wizard`
+    // forces it, which is how a piped script (or a test) drives the dialogue.
+    if (args.wizard || (!args.title && process.stdin.isTTY === true)) {
+      await createInteractively(args);
+      return;
+    }
+
     await guard(async () => {
+      const title = required(args.title, '--title');
       const client = await connect(clientOptions(args));
 
       // --intro takes a file when the value names one, else the literal text.
@@ -183,16 +201,14 @@ const create = defineCommand({
 
       const completion: { min_reviews_per_card?: number; deadline?: string } = {};
       const minReviews = args['min-reviews'];
-      if (minReviews) {
-        const n = Number.parseInt(minReviews, 10);
-        if (!Number.isInteger(n) || n < 1) throw new Error(`invalid --min-reviews: ${minReviews}`);
-        completion.min_reviews_per_card = n;
-      }
+      if (minReviews) completion.min_reviews_per_card = parseCount(minReviews, '--min-reviews');
       if (args.deadline) completion.deadline = args.deadline;
 
       const res = await client.createQueue({
-        title: args.title,
+        title,
         ...(intro !== undefined ? { intro } : {}),
+        ...(args.prompt ? { prompt: args.prompt } : {}),
+        ...(args.target ? { target: parseCount(args.target, '--target') } : {}),
         ...(args.mode ? { mode: args.mode as 'single' | 'pair' } : {}),
         ...(args.feedback ? { feedback: args.feedback as 'off' | 'optional' | 'on_reject' | 'required' } : {}),
         ...(args.identity ? { identity: args.identity as 'name_email' | 'anonymous' } : {}),
@@ -207,24 +223,89 @@ const create = defineCommand({
         return;
       }
       out(res.queue_id);
+      if (res.queue.prompt !== null) out(`prompt: ${res.queue.prompt}`);
       out(`local: ${res.local_url}`);
       if (res.share_url !== null) out(`share: ${res.share_url}`);
     });
   },
 });
 
+/**
+ * The guided path: the wizard collects the answers, then this does exactly
+ * what the flags would have done — create, add, print the link.
+ */
+async function createInteractively(args: ServerArgs & { project?: string | undefined; public?: boolean }): Promise<void> {
+  // Lazy, like the MCP server: readline is only paid for by the people who ask.
+  const { runWizard, terminalIO, WizardAbort } = await import('./cli/wizard.js');
+  const { io, close } = terminalIO();
+
+  let result: Awaited<ReturnType<typeof runWizard>>;
+  try {
+    result = await runWizard(io);
+  } catch (err) {
+    close();
+    if (err instanceof WizardAbort) {
+      // Ctrl-C or end of input: no queue, no stack trace, no noise.
+      process.stdout.write('\n');
+      process.exit(130);
+    }
+    warn(`error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+  close();
+
+  await guard(async () => {
+    const client = await connect(clientOptions(args));
+    const config: QueueConfigInput = {
+      ...result.config,
+      project: args.project ? args.project : path.basename(process.cwd()),
+      ...(args.public ? { public: true } : {}),
+    };
+    const res = await client.createQueue(config);
+
+    if (result.add !== null) {
+      const added = await client.addCards(res.queue_id, { ...result.add, cwd: process.cwd() });
+      for (const w of added.warnings) warn(`warning: ${w}`);
+      out(`added ${added.added} · total ${added.total}`);
+    }
+
+    out(res.queue_id);
+    out(`local: ${res.local_url}`);
+    if (res.share_url !== null) out(`share: ${res.share_url}`);
+    if (result.openAfter) openInBrowser(res.local_url);
+    else out(`open: trainything open ${res.queue_id}`);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // add
 // ---------------------------------------------------------------------------
 
 const add = defineCommand({
-  meta: { name: 'add', description: 'Add cards from paths, a JSONL manifest, or stdin' },
+  meta: { name: 'add', description: 'Add cards from paths, a manifest, a records file, or stdin' },
   args: {
     ...serverArgs,
     queue: { type: 'positional', description: 'Queue id' },
     paths: { type: 'positional', required: false, description: 'Files, folders or globs to add' },
     manifest: { type: 'string', description: 'Path to a JSONL manifest' },
     stdin: { type: 'boolean', description: 'Read a JSONL manifest from stdin', default: false },
+    from: { type: 'string', description: 'A JSON array, JSONL or CSV file of records to map into cards' },
+    select: { type: 'string', description: 'from: dot-path to the array inside a JSON object (data.pairs)' },
+    // Field map. A SPEC is `.dot.path` into the record, or a `{a.b}` template.
+    text: { type: 'string', description: 'SPEC for the card text (.line, or "{context}\\n\\n>> {line}")' },
+    src: { type: 'string', description: 'SPEC for the card media path or URL' },
+    ref: { type: 'string', description: 'SPEC for the card ref (default .id / .ref, else the record index)' },
+    prompt: { type: 'string', description: 'SPEC for a per-card question (overrides the queue prompt)' },
+    kind: { type: 'string', description: 'image | text | audio | video | file' },
+    meta: { type: 'string', description: 'Fields to keep as metadata: a,b,c or * for the whole record' },
+    a: { type: 'string', description: 'pair mode: SPEC for side A\'s text' },
+    b: { type: 'string', description: 'pair mode: SPEC for side B\'s text' },
+    'a-src': { type: 'string', description: 'pair mode: SPEC for side A\'s media' },
+    'b-src': { type: 'string', description: 'pair mode: SPEC for side B\'s media' },
+    // Which of the records are worth a human. Every source honours these.
+    sort: { type: 'string', description: 'path[:asc|desc], comma separated (meta.confidence:asc,ref:desc)' },
+    limit: { type: 'string', description: 'Keep only the first N cards (after --sort)' },
+    sample: { type: 'string', description: 'Keep a uniform random N cards instead of the first N' },
   },
   async run({ args }) {
     await guard(async () => {
@@ -234,17 +315,38 @@ const add = defineCommand({
       const client = await connect(clientOptions(args));
       const cwd = process.cwd();
 
-      const sources = [paths.length > 0, Boolean(args.manifest), args.stdin].filter(Boolean).length;
+      const sources = [paths.length > 0, Boolean(args.manifest), args.stdin, Boolean(args.from)].filter(Boolean).length;
       if (sources !== 1) {
-        throw new Error('give exactly one of: paths, --manifest FILE, --stdin');
+        throw new Error('give exactly one of: paths, --manifest FILE, --from FILE, --stdin');
       }
 
-      const res = args.stdin
-        ? await client.addCards(queueId, { cards: parseManifest(await readStdin(), { filename: 'stdin' }), cwd })
-        : args.manifest
-          ? await client.addCards(queueId, { manifest: args.manifest, cwd })
-          : await client.addCards(queueId, { paths, cwd });
+      // sort / limit / sample apply to every source; the map only to --from.
+      const req: AddCardsRequest = { cwd };
+      if (args.sort) req.sort = parseSortSpec(args.sort);
+      if (args.limit) req.limit = parseCount(args.limit, '--limit');
+      if (args.sample) req.sample = parseCount(args.sample, '--sample');
 
+      const map = buildFieldMap({
+        text: args.text,
+        src: args.src,
+        ref: args.ref,
+        prompt: args.prompt,
+        kind: args.kind,
+        meta: args.meta,
+        a: args.a,
+        b: args.b,
+        aSrc: args['a-src'],
+        bSrc: args['b-src'],
+      });
+      if (map !== undefined) req.map = map;
+      if (args.select) req.select = args.select;
+
+      if (args.stdin) req.cards = parseManifest(await readStdin(), { filename: 'stdin' });
+      else if (args.manifest) req.manifest = args.manifest;
+      else if (args.from) req.from = args.from;
+      else req.paths = paths;
+
+      const res = await client.addCards(queueId, req);
       for (const w of res.warnings) warn(`warning: ${w}`);
       out(`added ${res.added} · total ${res.total}`);
     });

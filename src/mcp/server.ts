@@ -23,6 +23,8 @@ import {
   CardInputSchema,
   CompletionSchema,
   FEEDBACKS,
+  FieldMapSchema,
+  SortSpecSchema,
   IDENTITIES,
   MODES,
   ORDERS,
@@ -83,23 +85,39 @@ async function run(fn: (client: OwnerClient) => Promise<CallToolResult>): Promis
 
 const CREATE_QUEUE_DESCRIPTION =
   'Create a review queue: the set of things you want a human to judge, plus how they should judge them. ' +
+  'Set `prompt` to the question every card should ask ("Is this really Holmes speaking?", "Which reply is ' +
+  'better?") — a reviewer who knows the question judges faster and more consistently than one guessing at it. ' +
   'Give it a title the reviewer will see and an `intro` in markdown saying what counts as good — the intro is ' +
   'where the reviewer learns the standard, so write it even though it is optional. Defaults are single mode, ' +
   'optional notes, name+email identity, coverage order and no completion threshold; set `feedback: "on_reject"` ' +
   'when you need to know why something is bad, `completion.min_reviews_per_card: 2` when disagreement matters, ' +
   '`order: "fixed"` when sequence matters, `identity: "anonymous"` when you do not need names, and `mode: "pair"` ' +
-  'for A/B comparisons. `public: true` starts the tunnel now instead of making you call share_queue. Returns ' +
-  '{queue_id, local_url, share_url}; the queue is empty until you call add_cards.';
+  'for A/B comparisons. `target: 50` thanks each reviewer after that many cards (a soft goal; it never makes the ' +
+  'queue done) — set it when the queue is long enough that a volunteer needs a finish line. `public: true` starts ' +
+  'the tunnel now instead of making you call share_queue. Returns {queue_id, local_url, share_url, queue} — `queue` echoes ' +
+  'the settings you asked for and the ones you inherited. The queue is empty until you call add_cards.';
 
 const ADD_CARDS_DESCRIPTION =
   'Add cards to a queue. One card is one thing a human judges with one gesture. Pass EXACTLY ONE source: ' +
-  '`paths` for a folder, glob or list of files (absolute, or relative to the working directory you launched ' +
-  'this server from; a sidecar items.jsonl next to the files is honoured as their manifest), `manifest` for the ' +
-  'path to a JSONL file with one card per line (short form {"ref","kind","src"|"text","prompt"?}, long form ' +
-  '{"ref","items":[…]}), or `cards` for inline card objects when you already hold the text. Set each `ref` to ' +
-  'something you can map back to the source: ref is what every result format echoes back. Files are copied into ' +
-  'TrainyThing\'s own store, so the originals can move afterwards. Returns {added, total, warnings} — read the ' +
-  'warnings: they name oversized items and sidecar lines that matched no file. Can be called more than once on an open queue.';
+  '`from` for a file of records — any JSON array (or an object plus `select: "data.pairs"`), JSONL, or CSV, ' +
+  'which is what an extractor, an eval run or a notebook already emits, so no jq step is needed; `paths` for a ' +
+  'folder, glob or list of files (absolute, or relative to the working directory you launched this server from; ' +
+  'a sidecar items.jsonl next to the files is honoured as their manifest); `manifest` for the path to a JSONL ' +
+  'file with one card per line (short form {"ref","kind","src"|"text","prompt"?}, long form {"ref","items":[…]}); ' +
+  'or `cards` for inline card objects when you already hold the text. ' +
+  'With `from` and no `map` the default rules apply: `id` or `ref` becomes the card ref (else the record\'s ' +
+  '1-based index), `text` / `line` / `content` becomes the body, a `messages` array is rendered as chat turns, ' +
+  'and every other field rides along in meta. Give `map` when those guess wrong: each value is a SPEC — starting ' +
+  'with "." it is a dot-path into the record (".line", ".meta.chain_id", ".turns[0].text"), anything else is a ' +
+  'template whose {a.b} placeholders are filled in ("{context}\\n\\n>> {line}"). `map.meta` is a list of dot-paths ' +
+  '(["*"] keeps the whole record) and `map.items` is two specs for pair mode. ' +
+  '`sort` (dot-paths into the produced card: "meta.confidence", "ref"), `limit` and `sample` work with EVERY ' +
+  'source and are applied before anything is copied — ask how much of the data actually needs a human, sort by ' +
+  'the tool\'s own confidence and cap: 200 well-chosen cards get reviewed, 4,000 do not. ' +
+  'Set each `ref` to something you can map back to the source: ref is what every result format echoes back. ' +
+  'Files are copied into TrainyThing\'s own store, so the originals can move afterwards. Returns ' +
+  '{added, total, warnings} — read the warnings: they name oversized items, records a map skipped, and sidecar ' +
+  'lines that matched no file. Can be called more than once on an open queue.';
 
 const SHARE_QUEUE_DESCRIPTION =
   'Open a public tunnel to the queue and return the link to hand to reviewers. Surface `share_url` to the user ' +
@@ -150,6 +168,20 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
       description: CREATE_QUEUE_DESCRIPTION,
       inputSchema: {
         title: z.string().min(1).describe('Shown to the reviewer at the top of the queue.'),
+        prompt: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            'The question asked on every card ("Is this really Holmes speaking?", "Which reply is better?"). ' +
+              'A card can override it; without one the reviewer only has the intro to go on.',
+          ),
+        target: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Soft per-reviewer goal: thank the reviewer after this many cards. Never makes the queue done.'),
         intro: z
           .string()
           .optional()
@@ -180,6 +212,8 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
           title: args.title,
           project: args.project ?? defaultProject(),
         };
+        if (args.prompt !== undefined) input.prompt = args.prompt;
+        if (args.target !== undefined) input.target = args.target;
         if (args.intro !== undefined) input.intro = args.intro;
         if (args.mode !== undefined) input.mode = args.mode;
         if (args.feedback !== undefined) input.feedback = args.feedback;
@@ -189,10 +223,22 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
         if (args.public !== undefined) input.public = args.public;
 
         const res = await client.createQueue(input);
+        // Echo the settings back: the agent asked for some of them and
+        // inherited the rest, and this is the cheapest way to be sure which.
         return ok({
           queue_id: res.queue_id,
           local_url: res.local_url,
           share_url: res.share_url,
+          queue: {
+            title: res.queue.title,
+            prompt: res.queue.prompt,
+            target: res.queue.target,
+            mode: res.queue.mode,
+            feedback: res.queue.feedback,
+            identity: res.queue.identity,
+            order: res.queue.order,
+            completion: res.queue.completion,
+          },
           next: 'add cards with add_cards, then share_queue',
         });
       }),
@@ -206,6 +252,32 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
       description: ADD_CARDS_DESCRIPTION,
       inputSchema: {
         queue_id: z.string().min(1).describe('From create_queue.'),
+        from: z
+          .string()
+          .optional()
+          .describe(
+            'Path to a file of records: a JSON array, a JSON object plus `select`, JSONL, or CSV. ' +
+              'One record becomes one card.',
+          ),
+        select: z.string().optional().describe('from: dot-path to the array inside a JSON object, e.g. "data.pairs".'),
+        map: z
+          .object(FieldMapSchema.shape)
+          .optional()
+          .describe(
+            'from: which field is what. Each value is a SPEC — ".line" is a dot-path into the record, ' +
+              '"{context}\\n\\n>> {line}" is a template. Omit it to use the default rules ' +
+              '(id/ref -> ref, text/line/content or chat messages -> body, the rest -> meta). ' +
+              'meta is a list of dot-paths (["*"] for the whole record); items is two specs for pair mode.',
+          ),
+        sort: z
+          .array(SortSpecSchema)
+          .optional()
+          .describe(
+            'Order the cards before limit/sample: [{by: "meta.confidence", order: "asc"}]. ' +
+              '`by` is a dot-path into the produced card (ref, prompt, text, meta.*). Works with every source.',
+          ),
+        limit: z.number().int().positive().optional().describe('Keep only the first N cards, after sort.'),
+        sample: z.number().int().positive().optional().describe('Keep a uniform random N cards instead of the first N.'),
         paths: z
           .array(z.string())
           .optional()
@@ -220,9 +292,10 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
           args.paths !== undefined && args.paths.length > 0,
           args.manifest !== undefined && args.manifest !== '',
           args.cards !== undefined && args.cards.length > 0,
+          args.from !== undefined && args.from !== '',
         ].filter(Boolean).length;
         if (sources !== 1) {
-          throw new Error('give exactly one non-empty source: paths, manifest, or cards');
+          throw new Error('give exactly one non-empty source: from, paths, manifest, or cards');
         }
 
         // The server resolves relative paths against this, not against its own
@@ -231,6 +304,12 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
         if (args.paths !== undefined && args.paths.length > 0) req.paths = args.paths;
         if (args.manifest !== undefined && args.manifest !== '') req.manifest = args.manifest;
         if (args.cards !== undefined && args.cards.length > 0) req.cards = args.cards;
+        if (args.from !== undefined && args.from !== '') req.from = args.from;
+        if (args.select !== undefined && args.select !== '') req.select = args.select;
+        if (args.map !== undefined) req.map = args.map;
+        if (args.sort !== undefined && args.sort.length > 0) req.sort = args.sort;
+        if (args.limit !== undefined) req.limit = args.limit;
+        if (args.sample !== undefined) req.sample = args.sample;
 
         const res = await client.addCards(args.queue_id, req);
         return ok({ added: res.added, total: res.total, warnings: res.warnings });

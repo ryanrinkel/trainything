@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const MCP_ENTRY = path.join(REPO, 'dist', 'mcp.js');
 const SPRITES = path.join(REPO, 'test', 'fixtures', 'sprites');
+const PAIRS = path.join(REPO, 'test', 'fixtures', 'from', 'pairs.json');
 /** The daemon cold-starts inside these; be generous rather than flaky. */
 const TIMEOUT = 60_000;
 
@@ -121,6 +122,19 @@ describe('mcp server over stdio', () => {
       expect(tool.description, `${tool.name} has no description`).toBeTruthy();
       expect((tool.description ?? '').length).toBeGreaterThan(80);
     }
+
+    // The record path has to be discoverable from the tool list alone.
+    const add = tools.find((t) => t.name === 'add_cards');
+    expect(add?.description).toContain('`from`');
+    expect(add?.description).toContain('sort');
+    expect(Object.keys((add?.inputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(
+      expect.arrayContaining(['from', 'select', 'map', 'sort', 'limit', 'sample']),
+    );
+    const create = tools.find((t) => t.name === 'create_queue');
+    expect(create?.description).toContain('`prompt`');
+    expect(Object.keys((create?.inputSchema.properties ?? {}) as Record<string, unknown>)).toEqual(
+      expect.arrayContaining(['prompt', 'target']),
+    );
   });
 
   it('serves the guide resource as markdown', async () => {
@@ -175,6 +189,51 @@ describe('mcp server over stdio', () => {
     ) as Array<Record<string, unknown>>;
     expect(listed.map((q) => q['queue_id'])).toContain(queueId);
     expect(listed.find((q) => q['queue_id'] === queueId)?.['title']).toBe('MCP smoke');
+  }, TIMEOUT);
+
+  it('maps a records file into a queue that asks a question', async () => {
+    const created = jsonOf(
+      await client.callTool({
+        name: 'create_queue',
+        arguments: {
+          title: 'MCP smoke — dialogue',
+          prompt: 'Is this really Ellis speaking?',
+          target: 2,
+        },
+      }),
+    );
+    const queueId = String(created['queue_id']);
+    const queue = created['queue'] as Record<string, unknown>;
+    expect(queue['prompt']).toBe('Is this really Ellis speaking?');
+    expect(queue['target']).toBe(2);
+
+    // Six records in the fixture; three least-confident ones are worth a human.
+    const added = jsonOf(
+      await client.callTool({
+        name: 'add_cards',
+        arguments: {
+          queue_id: queueId,
+          from: PAIRS,
+          map: { ref: '.id', text: '.line', meta: ['.confidence'] },
+          sort: [{ by: 'meta.confidence' }],
+          limit: 3,
+        },
+      }),
+    );
+    expect(added['added']).toBe(3);
+    expect(added['total']).toBe(3);
+
+    const results = JSON.parse(
+      textOf(await client.callTool({ name: 'get_results', arguments: { queue_id: queueId, format: 'json' } })),
+    ) as {
+      queue: { prompt: string; target: number };
+      cards: Array<{ ref: string; items: Array<{ text: string }>; meta: Record<string, unknown> }>;
+    };
+    expect(results.queue.prompt).toBe('Is this really Ellis speaking?');
+    expect(results.queue.target).toBe(2);
+    expect(results.cards.map((c) => c.ref)).toEqual(['p3', 'p6', 'p1']);
+    expect(results.cards[0]?.items[0]?.text).toBe('"Nobody\'s coming for us."');
+    expect(results.cards[0]?.meta).toEqual({ confidence: 0.15 });
   }, TIMEOUT);
 
   it('refuses add_cards with no source', async () => {

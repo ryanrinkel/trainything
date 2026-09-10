@@ -19,9 +19,12 @@ const TOOLS = [
   'list_queues',
 ] as const;
 
+/** The words an agent has to know exist before it can ask for them. */
+const FIELDS = ['from', 'prompt', 'target', 'sort', 'limit'] as const;
+
 describe('INSTRUCTIONS', () => {
   it('stays short enough to sit in every agent context', () => {
-    expect(INSTRUCTIONS.split('\n').length).toBeLessThanOrEqual(25);
+    expect(INSTRUCTIONS.split('\n').length).toBeLessThanOrEqual(30);
   });
 
   it('names every tool', () => {
@@ -36,11 +39,20 @@ describe('INSTRUCTIONS', () => {
   it('points at the guide resource', () => {
     expect(INSTRUCTIONS).toContain('trainything://guide');
   });
+
+  it('names the fields a queue is built out of', () => {
+    for (const word of FIELDS) expect(INSTRUCTIONS, word).toContain(word);
+  });
+
+  it('says to settle the questions with the user first', () => {
+    expect(INSTRUCTIONS).toContain('Before you create a queue, know the answers to');
+    expect(INSTRUCTIONS.toLowerCase()).toContain('ask the user');
+  });
 });
 
 describe('GUIDE', () => {
   it('stays short enough to read in one go', () => {
-    expect(GUIDE.split('\n').length).toBeLessThanOrEqual(120);
+    expect(GUIDE.split('\n').length).toBeLessThanOrEqual(150);
   });
 
   it('names every tool', () => {
@@ -53,7 +65,18 @@ describe('GUIDE', () => {
     }
   });
 
-  it('covers all three ingest forms', () => {
-    for (const form of ['paths', 'manifest', 'cards']) expect(GUIDE).toContain(form);
+  it('covers all four ingest forms', () => {
+    for (const form of ['from', 'paths', 'manifest', 'cards']) expect(GUIDE).toContain(form);
+  });
+
+  it('names the fields a queue is built out of', () => {
+    for (const word of FIELDS) expect(GUIDE, word).toContain(word);
+  });
+
+  it('opens with the checklist and shows a worked mapping', () => {
+    expect(GUIDE).toContain('## Before you create a queue, know the answers to');
+    expect(GUIDE).toContain('ask the user');
+    expect(GUIDE).toContain('map: {ref: ".id"');
+    expect(GUIDE).toContain('sort: [{by: "meta.needs_review", order: "desc"}');
   });
 });
