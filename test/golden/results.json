@@ -1,0 +1,450 @@
+{
+  "trainything": "1",
+  "queue": {
+    "id": "q_batch07",
+    "title": "Batch 07 sprites",
+    "mode": "single",
+    "intro": "Sprites from batch 07. Reject anything off-model.",
+    "feedback": "on_reject",
+    "identity": "name_email",
+    "order": "coverage",
+    "completion": {
+      "min_reviews_per_card": 2
+    },
+    "status": "closed",
+    "created_at": "2026-09-09T09:00:00.000Z",
+    "closed_at": "2026-09-09T12:00:00.000Z",
+    "project": "vn-sprites"
+  },
+  "reviewers": [
+    {
+      "id": "rv_ryan",
+      "name": "Ryan",
+      "email": "ryan@example.com",
+      "judged": 7,
+      "first_at": "2026-09-09T10:00:00.000Z",
+      "last_at": "2026-09-09T10:03:00.000Z"
+    },
+    {
+      "id": "rv_ana",
+      "name": "Ana",
+      "email": "ana@example.com",
+      "judged": 6,
+      "first_at": "2026-09-09T10:05:00.000Z",
+      "last_at": "2026-09-09T10:07:30.000Z"
+    },
+    {
+      "id": "rv_bo",
+      "name": "Bo",
+      "email": "bo@example.com",
+      "judged": 5,
+      "first_at": "2026-09-09T10:10:00.000Z",
+      "last_at": "2026-09-09T10:12:00.000Z"
+    }
+  ],
+  "cards": [
+    {
+      "id": "c_s001",
+      "ref": "s001",
+      "prompt": "Does the hair match the reference?",
+      "meta": {
+        "pixel_art": true
+      },
+      "items": [
+        {
+          "id": "i_s001png",
+          "kind": "image",
+          "ref": "s001.png",
+          "src": "blobs/0101010101010101010101010101010101010101010101010101010101010101.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1200,
+          "at": "2026-09-09T10:00:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1480,
+          "at": "2026-09-09T10:05:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1720,
+          "at": "2026-09-09T10:10:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 3,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 3,
+        "consensus": "accept",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s002",
+      "ref": "s002",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s002png",
+          "kind": "image",
+          "ref": "s002.png",
+          "src": "blobs/0202020202020202020202020202020202020202020202020202020202020202.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1240,
+          "at": "2026-09-09T10:00:30.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "accept",
+          "note": "nice pose",
+          "ms": 1520,
+          "at": "2026-09-09T10:05:30.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1760,
+          "at": "2026-09-09T10:10:30.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 3,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 3,
+        "consensus": "accept",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s003",
+      "ref": "s003",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s003png",
+          "kind": "image",
+          "ref": "s003.png",
+          "src": "blobs/0303030303030303030303030303030303030303030303030303030303030303.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1280,
+          "at": "2026-09-09T10:01:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1560,
+          "at": "2026-09-09T10:06:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1800,
+          "at": "2026-09-09T10:11:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 3,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 3,
+        "consensus": "accept",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s004",
+      "ref": "s004",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s004png",
+          "kind": "image",
+          "ref": "s004.png",
+          "src": "blobs/0404040404040404040404040404040404040404040404040404040404040404.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "reject",
+          "note": "hair went orange again",
+          "ms": 1320,
+          "at": "2026-09-09T10:01:30.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "reject",
+          "note": null,
+          "ms": 1600,
+          "at": "2026-09-09T10:06:30.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "reject",
+          "note": null,
+          "ms": 1840,
+          "at": "2026-09-09T10:11:30.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 3,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 3,
+        "consensus": "reject",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s005",
+      "ref": "s005",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s005png",
+          "kind": "image",
+          "ref": "s005.png",
+          "src": "blobs/0505050505050505050505050505050505050505050505050505050505050505.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "reject",
+          "note": null,
+          "ms": 1360,
+          "at": "2026-09-09T10:02:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "reject",
+          "note": "scarf missing",
+          "ms": 1640,
+          "at": "2026-09-09T10:07:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "reject",
+          "note": null,
+          "ms": 1880,
+          "at": "2026-09-09T10:12:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 3,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 3,
+        "consensus": "reject",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s006",
+      "ref": "s006",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s006png",
+          "kind": "image",
+          "ref": "s006.png",
+          "src": "blobs/0606060606060606060606060606060606060606060606060606060606060606.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "accept",
+          "note": null,
+          "ms": 1400,
+          "at": "2026-09-09T10:02:30.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "reject",
+          "note": "reads as the narrator",
+          "ms": 1680,
+          "at": "2026-09-09T10:07:30.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 1,
+        "reject": 1,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 2,
+        "consensus": "contested",
+        "agreement": 0.5,
+        "contested": true
+      }
+    },
+    {
+      "id": "c_s007",
+      "ref": "s007",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s007png",
+          "kind": "image",
+          "ref": "s007.png",
+          "src": "blobs/0707070707070707070707070707070707070707070707070707070707070707.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "skip",
+          "note": null,
+          "ms": 1440,
+          "at": "2026-09-09T10:03:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 1,
+        "a": 0,
+        "b": 0,
+        "n": 0,
+        "consensus": null,
+        "agreement": 0,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_s008",
+      "ref": "s008",
+      "prompt": "Does the hair match the reference?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_s008png",
+          "kind": "image",
+          "ref": "s008.png",
+          "src": "blobs/0808080808080808080808080808080808080808080808080808080808080808.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "n": 0,
+        "consensus": null,
+        "agreement": 0,
+        "contested": false
+      }
+    }
+  ],
+  "summary": {
+    "cards": 8,
+    "judged": 7,
+    "reviewers": 3,
+    "accept": 3,
+    "reject": 2,
+    "skip": 1,
+    "a": 0,
+    "b": 0,
+    "contested": 1,
+    "notes": 4
+  }
+}

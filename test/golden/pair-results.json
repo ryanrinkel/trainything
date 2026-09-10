@@ -1,0 +1,241 @@
+{
+  "trainything": "1",
+  "queue": {
+    "id": "q_pairs",
+    "title": "Portrait pairs",
+    "mode": "pair",
+    "intro": null,
+    "feedback": "optional",
+    "identity": "name_email",
+    "order": "fixed",
+    "completion": {},
+    "status": "open",
+    "created_at": "2026-09-09T09:30:00.000Z",
+    "closed_at": null,
+    "project": "vn-sprites"
+  },
+  "reviewers": [
+    {
+      "id": "rv_ryan",
+      "name": "Ryan",
+      "email": "ryan@example.com",
+      "judged": 3,
+      "first_at": "2026-09-09T11:00:00.000Z",
+      "last_at": "2026-09-09T11:02:00.000Z"
+    },
+    {
+      "id": "rv_ana",
+      "name": "Ana",
+      "email": "ana@example.com",
+      "judged": 3,
+      "first_at": "2026-09-09T11:04:00.000Z",
+      "last_at": "2026-09-09T11:06:00.000Z"
+    },
+    {
+      "id": "rv_bo",
+      "name": "Bo",
+      "email": "bo@example.com",
+      "judged": 1,
+      "first_at": "2026-09-09T11:10:00.000Z",
+      "last_at": "2026-09-09T11:10:00.000Z"
+    }
+  ],
+  "cards": [
+    {
+      "id": "c_p01",
+      "ref": "p01",
+      "prompt": "Which is more on-model?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_p01apng",
+          "kind": "image",
+          "ref": "p01a.png",
+          "src": "blobs/1111111111111111111111111111111111111111111111111111111111111111.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        },
+        {
+          "id": "i_p01bpng",
+          "kind": "image",
+          "ref": "p01b.png",
+          "src": "blobs/1212121212121212121212121212121212121212121212121212121212121212.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "a",
+          "note": null,
+          "ms": 1200,
+          "at": "2026-09-09T11:00:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "a",
+          "note": null,
+          "ms": 1320,
+          "at": "2026-09-09T11:04:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "b",
+          "note": null,
+          "ms": 1440,
+          "at": "2026-09-09T11:10:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 2,
+        "b": 1,
+        "n": 3,
+        "consensus": "a",
+        "agreement": 0.667,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_p02",
+      "ref": "p02",
+      "prompt": "Which is more on-model?",
+      "meta": {},
+      "items": [
+        {
+          "id": "i_p02apng",
+          "kind": "image",
+          "ref": "p02a.png",
+          "src": "blobs/1313131313131313131313131313131313131313131313131313131313131313.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        },
+        {
+          "id": "i_p02bpng",
+          "kind": "image",
+          "ref": "p02b.png",
+          "src": "blobs/1414141414141414141414141414141414141414141414141414141414141414.png",
+          "text": null,
+          "mime": "image/png",
+          "width": 64,
+          "height": 64,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "b",
+          "note": null,
+          "ms": 1240,
+          "at": "2026-09-09T11:01:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "skip",
+          "note": null,
+          "ms": 1360,
+          "at": "2026-09-09T11:05:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 1,
+        "a": 0,
+        "b": 1,
+        "n": 1,
+        "consensus": "b",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_p03",
+      "ref": "p03",
+      "prompt": null,
+      "meta": {},
+      "items": [
+        {
+          "id": "i_p03a",
+          "kind": "text",
+          "ref": "p03a",
+          "src": null,
+          "text": "Ellis leans on the railing and says nothing.",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        },
+        {
+          "id": "i_p03b",
+          "kind": "text",
+          "ref": "p03b",
+          "src": null,
+          "text": "Ellis, leaning on the railing, said nothing at all.",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "a",
+          "note": null,
+          "ms": 1280,
+          "at": "2026-09-09T11:02:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "b",
+          "note": "B reads as the narrator",
+          "ms": 1400,
+          "at": "2026-09-09T11:06:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 1,
+        "b": 1,
+        "n": 2,
+        "consensus": "contested",
+        "agreement": 0.5,
+        "contested": true
+      }
+    }
+  ],
+  "summary": {
+    "cards": 3,
+    "judged": 3,
+    "reviewers": 3,
+    "accept": 0,
+    "reject": 0,
+    "skip": 0,
+    "a": 1,
+    "b": 1,
+    "contested": 1,
+    "notes": 1
+  }
+}

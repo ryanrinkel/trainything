@@ -1,0 +1,8 @@
+{"ref":"s001","verdict":"accept","accept":3,"reject":0,"skip":0,"n":3,"contested":false,"notes":[]}
+{"ref":"s002","verdict":"accept","accept":3,"reject":0,"skip":0,"n":3,"contested":false,"notes":["nice pose"]}
+{"ref":"s003","verdict":"accept","accept":3,"reject":0,"skip":0,"n":3,"contested":false,"notes":[]}
+{"ref":"s004","verdict":"reject","accept":0,"reject":3,"skip":0,"n":3,"contested":false,"notes":["hair went orange again"]}
+{"ref":"s005","verdict":"reject","accept":0,"reject":3,"skip":0,"n":3,"contested":false,"notes":["scarf missing"]}
+{"ref":"s006","verdict":"contested","accept":1,"reject":1,"skip":0,"n":2,"contested":true,"notes":["reads as the narrator"]}
+{"ref":"s007","verdict":"unjudged","accept":0,"reject":0,"skip":1,"n":0,"contested":false,"notes":[]}
+{"ref":"s008","verdict":"unjudged","accept":0,"reject":0,"skip":0,"n":0,"contested":false,"notes":[]}
