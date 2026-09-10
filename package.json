@@ -20,6 +20,7 @@
     "dev:ui": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
+    "test:e2e": "bash test/e2e/sprite-walkthrough.sh",
     "test:watch": "vitest",
     "start": "node dist/cli.js serve"
   },

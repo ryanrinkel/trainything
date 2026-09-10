@@ -89,6 +89,7 @@ function toQueue(r: Row): Queue {
     completion: completion(r['completion_json']),
     status: str(r['status']) as QueueStatus,
     share_token: strOrNull(r['share_token']),
+    public_url: strOrNull(r['public_url']),
     created_at: str(r['created_at']),
     closed_at: strOrNull(r['closed_at']),
   };
@@ -241,6 +242,11 @@ export class SqliteStore implements Store {
 
   async setShareToken(id: string, token: string): Promise<void> {
     const res = this.db.prepare('UPDATE queues SET share_token = ? WHERE id = ?').run(token, id);
+    if (num(res.changes) === 0) throw new NotFoundError('queue', id);
+  }
+
+  async setPublicUrl(id: string, url: string | null): Promise<void> {
+    const res = this.db.prepare('UPDATE queues SET public_url = ? WHERE id = ?').run(url, id);
     if (num(res.changes) === 0) throw new NotFoundError('queue', id);
   }
 

@@ -3,8 +3,113 @@
 // any module that loads node:sqlite.
 import './infra/quiet-warnings.js';
 
+import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { defineCommand, runMain } from 'citty';
+import { connect, OwnerClient, type ClientOptions } from './client.js';
+import { parseManifest } from './core/ingest/manifest.js';
+import { RESULT_FORMATS, type QueueStatusResponse, type ResultFormat } from './core/model.js';
+import { spawnDaemon } from './infra/daemon.js';
+import { ensureHome, resolveHome } from './infra/home.js';
 import { version } from './infra/version.js';
+
+// ---------------------------------------------------------------------------
+// Shared plumbing
+// ---------------------------------------------------------------------------
+
+/** Every command that talks to a server takes these (design §11.2: one config value that matters). */
+const serverArgs = {
+  url: {
+    type: 'string',
+    description: 'Server base URL (default $TRAINYTHING_URL, config.json, or http://127.0.0.1:4747)',
+  },
+  home: { type: 'string', description: 'TrainyThing home directory (default $TRAINYTHING_HOME)' },
+} as const;
+
+interface ServerArgs {
+  url?: string | undefined;
+  home?: string | undefined;
+}
+
+function clientOptions(args: ServerArgs): ClientOptions {
+  const opts: ClientOptions = {};
+  if (args.url) opts.baseUrl = args.url;
+  if (args.home) opts.home = args.home;
+  return opts;
+}
+
+function out(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+function warn(line: string): void {
+  process.stderr.write(`${line}\n`);
+}
+
+/** Errors are one line on stderr and exit 1 (never a stack trace at a human). */
+async function guard(run: () => Promise<void>): Promise<void> {
+  try {
+    await run();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    warn(`error: ${message}`);
+    process.exit(1);
+  }
+}
+
+/** citty enforces required positionals; this narrows the type and guards the rest. */
+function required(value: string | undefined, name: string): string {
+  if (value === undefined || value === '') throw new Error(`missing ${name}`);
+  return value;
+}
+
+function homeDirFrom(args: ServerArgs): string {
+  return args.home ? path.resolve(args.home) : resolveHome();
+}
+
+function parsePort(value: string): number {
+  const port = Number.parseInt(value, 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`invalid --port: ${value}`);
+  }
+  return port;
+}
+
+/** `30s`, `10m`, `2h`, `1d`, or a bare number of seconds. */
+export function parseDuration(value: string): number {
+  const match = /^(\d+(?:\.\d+)?)\s*(ms|s|m|h|d)?$/i.exec(value.trim());
+  if (!match) throw new Error(`invalid duration: ${value} (try 30s, 10m, 2h)`);
+  const amount = Number.parseFloat(match[1] ?? '0');
+  const unit = (match[2] ?? 's').toLowerCase();
+  const scale: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+  return Math.round(amount * (scale[unit] ?? 1000));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function statusLine(s: QueueStatusResponse): string {
+  return [
+    `${s.cards} cards`,
+    `${s.judged} judged`,
+    `${s.reviewers} reviewers`,
+    `coverage ${s.coverage.toFixed(2)}`,
+    `${s.contested} contested`,
+    s.done ? `done: yes (${s.reason ?? 'closed'})` : 'done: no',
+  ].join(' · ');
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+// ---------------------------------------------------------------------------
+// serve
+// ---------------------------------------------------------------------------
 
 const serve = defineCommand({
   meta: { name: 'serve', description: 'Run the TrainyThing server' },
@@ -12,20 +117,344 @@ const serve = defineCommand({
     port: { type: 'string', description: 'Port to listen on', default: '4747' },
     bind: { type: 'string', description: 'Address to bind', default: '127.0.0.1' },
     daemon: { type: 'boolean', description: 'Run detached in the background', default: false },
+    home: serverArgs.home,
   },
   async run({ args }) {
-    const port = Number.parseInt(args.port, 10);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      process.stderr.write(`invalid --port: ${args.port}\n`);
-      process.exit(2);
-    }
-    if (args.daemon) {
-      process.stderr.write('daemon mode comes in P1; running in the foreground\n');
-    }
-    const { startServer } = await import('./server/main.js');
-    await startServer({ port, bind: args.bind });
+    await guard(async () => {
+      const port = parsePort(args.port);
+      if (!args.daemon) {
+        const { startServer } = await import('./server/main.js');
+        const opts: { port: number; bind: string; home?: string } = { port, bind: args.bind };
+        if (args.home) opts.home = path.resolve(args.home);
+        await startServer(opts);
+        return;
+      }
+
+      const home = ensureHome(homeDirFrom(args));
+      const { pid } = await spawnDaemon({ port, bind: args.bind, home: home.dir });
+      const url = `http://${args.bind}:${port}`;
+      const client = new OwnerClient(url, home.config.owner_token);
+      const deadline = Date.now() + 15_000;
+      for (;;) {
+        try {
+          await client.health(AbortSignal.timeout(1_000));
+          out(`trainything serving on ${url} (pid ${pid}, home: ${home.dir})`);
+          return;
+        } catch {
+          if (Date.now() >= deadline) {
+            throw new Error(`daemon started (pid ${pid}) but never answered ${url}/health; see ${home.logFile}`);
+          }
+          await sleep(250);
+        }
+      }
+    });
   },
 });
+
+// ---------------------------------------------------------------------------
+// create
+// ---------------------------------------------------------------------------
+
+const create = defineCommand({
+  meta: { name: 'create', description: 'Create a review queue' },
+  args: {
+    ...serverArgs,
+    title: { type: 'string', description: 'Queue title (shown to reviewers)', required: true },
+    intro: { type: 'string', description: 'Markdown intro: a file path or the text itself' },
+    mode: { type: 'string', description: 'single | pair' },
+    feedback: { type: 'string', description: 'off | optional | on_reject | required' },
+    identity: { type: 'string', description: 'name_email | anonymous' },
+    order: { type: 'string', description: 'coverage | fixed' },
+    'min-reviews': { type: 'string', description: 'Reviews required per card before the queue is done' },
+    deadline: { type: 'string', description: 'ISO datetime after which the queue is done' },
+    public: { type: 'boolean', description: 'Start a tunnel and return a public link', default: false },
+    project: { type: 'string', description: 'Project tag (default: the current directory name)' },
+    json: { type: 'boolean', description: 'Print the raw JSON response', default: false },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      const client = await connect(clientOptions(args));
+
+      // --intro takes a file when the value names one, else the literal text.
+      let intro: string | undefined;
+      if (args.intro) {
+        intro = existsSync(args.intro) ? readFileSync(args.intro, 'utf8') : args.intro;
+      }
+
+      const completion: { min_reviews_per_card?: number; deadline?: string } = {};
+      const minReviews = args['min-reviews'];
+      if (minReviews) {
+        const n = Number.parseInt(minReviews, 10);
+        if (!Number.isInteger(n) || n < 1) throw new Error(`invalid --min-reviews: ${minReviews}`);
+        completion.min_reviews_per_card = n;
+      }
+      if (args.deadline) completion.deadline = args.deadline;
+
+      const res = await client.createQueue({
+        title: args.title,
+        ...(intro !== undefined ? { intro } : {}),
+        ...(args.mode ? { mode: args.mode as 'single' | 'pair' } : {}),
+        ...(args.feedback ? { feedback: args.feedback as 'off' | 'optional' | 'on_reject' | 'required' } : {}),
+        ...(args.identity ? { identity: args.identity as 'name_email' | 'anonymous' } : {}),
+        ...(args.order ? { order: args.order as 'coverage' | 'fixed' } : {}),
+        ...(Object.keys(completion).length > 0 ? { completion } : {}),
+        ...(args.public ? { public: true } : {}),
+        project: args.project ? args.project : path.basename(process.cwd()),
+      });
+
+      if (args.json) {
+        out(JSON.stringify(res, null, 2));
+        return;
+      }
+      out(res.queue_id);
+      out(`local: ${res.local_url}`);
+      if (res.share_url !== null) out(`share: ${res.share_url}`);
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// add
+// ---------------------------------------------------------------------------
+
+const add = defineCommand({
+  meta: { name: 'add', description: 'Add cards from paths, a JSONL manifest, or stdin' },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', description: 'Queue id' },
+    paths: { type: 'positional', required: false, description: 'Files, folders or globs to add' },
+    manifest: { type: 'string', description: 'Path to a JSONL manifest' },
+    stdin: { type: 'boolean', description: 'Read a JSONL manifest from stdin', default: false },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const positionals = (args._ as string[] | undefined) ?? [];
+      const paths = positionals.slice(1);
+      const client = await connect(clientOptions(args));
+      const cwd = process.cwd();
+
+      const sources = [paths.length > 0, Boolean(args.manifest), args.stdin].filter(Boolean).length;
+      if (sources !== 1) {
+        throw new Error('give exactly one of: paths, --manifest FILE, --stdin');
+      }
+
+      const res = args.stdin
+        ? await client.addCards(queueId, { cards: parseManifest(await readStdin(), { filename: 'stdin' }), cwd })
+        : args.manifest
+          ? await client.addCards(queueId, { manifest: args.manifest, cwd })
+          : await client.addCards(queueId, { paths, cwd });
+
+      for (const w of res.warnings) warn(`warning: ${w}`);
+      out(`added ${res.added} · total ${res.total}`);
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// share / status / wait
+// ---------------------------------------------------------------------------
+
+const share = defineCommand({
+  meta: { name: 'share', description: 'Start a tunnel and print the public review link' },
+  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+      const res = await client.share(queueId);
+      if (res.changed) warn('warning: the public link changed; the previous one no longer works');
+      out(res.share_url);
+    });
+  },
+});
+
+const status = defineCommand({
+  meta: { name: 'status', description: 'Show queue progress' },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', description: 'Queue id' },
+    watch: { type: 'boolean', description: 'Poll every 2 s until the queue is done', default: false },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+
+      if (args.watch) {
+        for (;;) {
+          const s = await client.status(queueId);
+          out(statusLine(s));
+          if (s.done) return;
+          await sleep(2_000);
+        }
+      }
+
+      const s = await client.status(queueId);
+      out(statusLine(s));
+      out(`status: ${s.status}`);
+      out(`local: ${s.local_url}`);
+      if (s.share_url !== null) out(`share: ${s.share_url}`);
+    });
+  },
+});
+
+const wait = defineCommand({
+  meta: { name: 'wait', description: 'Block until the queue is done (exit 3 on timeout)' },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', description: 'Queue id' },
+    timeout: { type: 'string', description: 'Give up after this long (30s, 10m, 2h)', default: '2h' },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+      const budget = parseDuration(args.timeout);
+      const deadline = Date.now() + budget;
+
+      // 1 s → 2 → 4 → 8 → 15 s: responsive at first, cheap over hours.
+      let delay = 1_000;
+      for (;;) {
+        const s = await client.status(queueId);
+        if (s.done) {
+          out(statusLine(s));
+          return;
+        }
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+          warn(`timed out after ${args.timeout}: ${statusLine(s)}`);
+          process.exit(3);
+        }
+        await sleep(Math.min(delay, remaining));
+        delay = Math.min(delay * 2, 15_000);
+      }
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// results / close / list / open
+// ---------------------------------------------------------------------------
+
+const results = defineCommand({
+  meta: { name: 'results', description: 'Print or write the results document' },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', description: 'Queue id' },
+    format: { type: 'string', description: `One of ${RESULT_FORMATS.join(', ')}`, default: 'json' },
+    out: { type: 'string', description: 'Write to this file (blobs are copied alongside)' },
+    'include-contested': { type: 'boolean', description: 'preferences: keep contested pairs', default: false },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      if (!(RESULT_FORMATS as readonly string[]).includes(args.format)) {
+        throw new Error(`unknown --format: ${args.format} (want one of ${RESULT_FORMATS.join(', ')})`);
+      }
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+      const opts: { format: ResultFormat; out?: string; includeContested?: boolean } = {
+        format: args.format as ResultFormat,
+      };
+      if (args.out) opts.out = path.resolve(process.cwd(), args.out);
+      if (args['include-contested']) opts.includeContested = true;
+
+      const res = await client.results(queueId, opts);
+      if ('path' in res) out(res.path);
+      else process.stdout.write(res.body);
+    });
+  },
+});
+
+const close = defineCommand({
+  meta: { name: 'close', description: 'Close a queue' },
+  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+      const res = await client.close(queueId);
+      out(`closed at ${res.closed_at}`);
+    });
+  },
+});
+
+const list = defineCommand({
+  meta: { name: 'list', description: 'List queues in this project' },
+  args: {
+    ...serverArgs,
+    project: { type: 'string', description: 'Filter by project (default: the current directory name)' },
+    all: { type: 'boolean', description: 'List every project', default: false },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      const client = await connect(clientOptions(args));
+      const project = args.all ? undefined : args.project ? args.project : path.basename(process.cwd());
+      const queues = await client.listQueues(project);
+      if (queues.length === 0) {
+        warn(project === undefined ? 'no queues' : `no queues in project ${project}`);
+        return;
+      }
+
+      const rows = queues.map((q) => [
+        q.queue_id,
+        q.progress.done ? 'done' : q.status,
+        `${q.progress.judged}/${q.progress.cards}`,
+        String(q.progress.reviewers),
+        q.title,
+      ]);
+      const widths = [0, 1, 2, 3].map((i) => Math.max(...rows.map((r) => (r[i] ?? '').length)));
+      for (const row of rows) {
+        const cells = row.map((cell, i) => (i < widths.length ? cell.padEnd(widths[i] ?? 0) : cell));
+        out(cells.join('  ').trimEnd());
+      }
+    });
+  },
+});
+
+/** Best effort: the URL is printed either way, so a missing opener is not an error. */
+function openInBrowser(url: string): void {
+  const cmd =
+    process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'start' : 'xdg-open';
+  try {
+    const child = spawn(cmd, [url], { detached: true, stdio: 'ignore', shell: process.platform === 'win32' });
+    child.on('error', () => {});
+    child.unref();
+  } catch {
+    /* printing the URL is the fallback */
+  }
+}
+
+const open = defineCommand({
+  meta: { name: 'open', description: 'Open the local review URL in a browser' },
+  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  async run({ args }) {
+    await guard(async () => {
+      const queueId = required(args.queue, 'queue id');
+      const client = await connect(clientOptions(args));
+      const { local_url } = await client.getQueue(queueId);
+      out(local_url);
+      openInBrowser(local_url);
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// mcp
+// ---------------------------------------------------------------------------
+
+const mcp = defineCommand({
+  meta: { name: 'mcp', description: 'Run the stdio MCP server' },
+  async run() {
+    await guard(async () => {
+      // Lazy: the MCP SDK is only paid for when an agent actually asks for it.
+      const { runMcpServer } = await import('./mcp/server.js');
+      await runMcpServer();
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
 
 const main = defineCommand({
   meta: {
@@ -33,11 +462,7 @@ const main = defineCommand({
     version,
     description: 'Queue up generated artifacts, review them fast, hand the verdicts back to the agent.',
   },
-  subCommands: {
-    serve,
-    // P1: create, add, status, results, close, list, open
-    // P3: mcp (see src/mcp.ts)
-  },
+  subCommands: { serve, create, add, share, status, wait, results, close, list, open, mcp },
 });
 
 void runMain(main);

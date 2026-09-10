@@ -30,6 +30,8 @@ export interface Store {
   /** Idempotent: closing a closed queue keeps the original closed_at. */
   closeQueue(id: string, closedAt: string): Promise<Queue>;
   setShareToken(id: string, token: string): Promise<void>;
+  /** Records the public URL last handed out for the queue (null clears it). */
+  setPublicUrl(id: string, url: string | null): Promise<void>;
 
   // --- cards & items ------------------------------------------------------
   /** Appends cards after the current last position, in the order given. */

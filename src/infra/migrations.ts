@@ -81,4 +81,7 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX judgments_reviewer ON judgments(reviewer_id);
   `,
+  // 002 — remember the last public URL so `share` can warn when a link died
+  // with the daemon (design §14 q5, plan P4).
+  `ALTER TABLE queues ADD COLUMN public_url TEXT;`,
 ];

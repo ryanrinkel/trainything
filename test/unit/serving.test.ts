@@ -27,6 +27,7 @@ function makeQueue(over: Partial<Queue> = {}): Queue {
     completion: {},
     status: 'open',
     share_token: null,
+    public_url: null,
     created_at: '2026-09-09T09:00:00.000Z',
     closed_at: null,
     ...over,

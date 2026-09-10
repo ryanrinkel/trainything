@@ -134,6 +134,7 @@ export function singleFixture(): Fixture {
     completion: { min_reviews_per_card: 2 },
     status: 'closed',
     share_token: null,
+    public_url: null,
     created_at: at('09:00:00'),
     closed_at: at('12:00:00'),
   };
@@ -207,6 +208,7 @@ export function pairFixture(): Fixture {
     completion: {},
     status: 'open',
     share_token: null,
+    public_url: null,
     created_at: at('09:30:00'),
     closed_at: null,
   };
