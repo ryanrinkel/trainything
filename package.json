@@ -1,0 +1,46 @@
+{
+  "name": "trainything",
+  "version": "0.0.1",
+  "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "trainything": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "build": "pnpm run build:server && pnpm run build:ui",
+    "build:server": "tsdown",
+    "build:ui": "vite build",
+    "dev:ui": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "start": "node dist/cli.js serve"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.1",
+    "@modelcontextprotocol/sdk": "1.30.0",
+    "citty": "0.2.2",
+    "hono": "4.13.7",
+    "image-size": "2.0.2",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "zod": "4.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "tsdown": "0.23.0",
+    "typescript": "7.0.2",
+    "vite": "8.2.2",
+    "vitest": "5.0.0"
+  }
+}

@@ -1,0 +1,2 @@
+{"ref": "p01", "prompt": "Which is more on-model?", "items": [{"kind": "image", "src": "p1.png", "ref": "a"}, {"kind": "image", "src": "p2.png", "ref": "b"}]}
+{"ref": "p02", "prompt": "Which is more on-model?", "items": [{"kind": "image", "src": "p3.png", "ref": "a"}, {"kind": "image", "src": "p4.png", "ref": "b"}]}

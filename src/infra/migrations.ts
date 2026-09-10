@@ -1,0 +1,84 @@
+/**
+ * Schema migrations, applied by index against `PRAGMA user_version`.
+ *
+ * Migration 001 is design §9 verbatim, expressed as SQLite DDL. Never edit a
+ * migration that has shipped; append a new one.
+ */
+export const MIGRATIONS: string[] = [
+  // 001 — design §9
+  `
+  CREATE TABLE queues (
+    id              TEXT PRIMARY KEY,
+    owner_id        TEXT NOT NULL,
+    project         TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    intro           TEXT,
+    mode            TEXT NOT NULL,
+    feedback        TEXT NOT NULL,
+    identity        TEXT NOT NULL,
+    order_mode      TEXT NOT NULL,
+    completion_json TEXT NOT NULL,
+    status          TEXT NOT NULL,
+    share_token     TEXT UNIQUE,
+    created_at      TEXT NOT NULL,
+    closed_at       TEXT
+  );
+
+  CREATE TABLE cards (
+    id        TEXT PRIMARY KEY,
+    queue_id  TEXT NOT NULL REFERENCES queues(id),
+    position  INTEGER NOT NULL,
+    ref       TEXT NOT NULL,
+    prompt    TEXT,
+    meta_json TEXT NOT NULL
+  );
+  CREATE INDEX cards_queue_position ON cards(queue_id, position);
+
+  CREATE TABLE items (
+    id          TEXT PRIMARY KEY,
+    card_id     TEXT NOT NULL REFERENCES cards(id),
+    position    INTEGER NOT NULL,
+    kind        TEXT NOT NULL,
+    ref         TEXT NOT NULL,
+    meta_json   TEXT NOT NULL,
+    blob_sha    TEXT,
+    text        TEXT,
+    mime        TEXT,
+    width       INTEGER,
+    height      INTEGER,
+    duration_ms INTEGER
+  );
+  CREATE INDEX items_card ON items(card_id);
+
+  CREATE TABLE blobs (
+    sha256     TEXT PRIMARY KEY,
+    mime       TEXT NOT NULL,
+    bytes      INTEGER NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE reviewers (
+    id           TEXT PRIMARY KEY,
+    queue_id     TEXT NOT NULL REFERENCES queues(id),
+    name         TEXT,
+    email        TEXT,
+    email_hash   TEXT NOT NULL,
+    token_hash   TEXT,
+    created_at   TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    UNIQUE(queue_id, email_hash)
+  );
+
+  CREATE TABLE judgments (
+    id          TEXT PRIMARY KEY,
+    card_id     TEXT NOT NULL REFERENCES cards(id),
+    reviewer_id TEXT NOT NULL REFERENCES reviewers(id),
+    verdict     TEXT NOT NULL,
+    note        TEXT,
+    ms          INTEGER,
+    created_at  TEXT NOT NULL,
+    UNIQUE(card_id, reviewer_id)
+  );
+  CREATE INDEX judgments_reviewer ON judgments(reviewer_id);
+  `,
+];

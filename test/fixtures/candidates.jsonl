@@ -1,0 +1,12 @@
+{"ref": "l0001", "kind": "text", "text": "\"You always say that,\" Ellis muttered, not looking up from the ledger.", "meta": {"src_line": 7}}
+{"ref": "l0002", "kind": "text", "text": "Ellis laughed. \"If I wanted your opinion I'd have written it down for you.\"", "meta": {"src_line": 14}}
+{"ref": "l0003", "kind": "text", "text": "The rain had not stopped for three days.", "meta": {"src_line": 21}}
+{"ref": "l0004", "kind": "text", "text": "\"Fine. Fine! Take the lantern. But you're explaining it to Marta.\"", "meta": {"src_line": 28}}
+{"ref": "l0005", "kind": "text", "text": "\"I don't do favours. I do trades,\" Ellis said.", "meta": {"src_line": 35}}
+{"ref": "l0006", "kind": "text", "text": "Chapter Twelve", "meta": {"src_line": 42}}
+{"ref": "l0007", "kind": "text", "text": "\"Sit. You're making the dog nervous.\"", "meta": {"src_line": 49}}
+{"ref": "l0008", "kind": "text", "text": "\"That's the third time you've asked and the answer's still no.\"", "meta": {"src_line": 56}}
+{"ref": "l0009", "kind": "text", "text": "He wondered whether she would ever forgive him.", "meta": {"src_line": 63}}
+{"ref": "l0010", "kind": "text", "text": "\"Don't thank me. Thank whoever left the door open.\"", "meta": {"src_line": 70}}
+{"ref": "l0011", "prompt": "Does this sound like Ellis?", "items": [{"kind": "text", "text": "\"Try it and see what happens.\"", "ref": "l0011-a"}]}
+{"ref": "img-01", "src": "sprites/s001.png", "prompt": "Hair correct?"}

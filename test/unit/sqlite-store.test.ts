@@ -1,0 +1,329 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { newId } from '../../src/core/ids.js';
+import { DuplicateJudgmentError, NotFoundError } from '../../src/core/model.js';
+import type { NewCard, NewJudgment, NewQueue, NewReviewer, Verdict } from '../../src/core/model.js';
+import { SqliteStore } from '../../src/infra/sqlite-store.js';
+
+const T0 = '2026-09-09T12:00:00.000Z';
+
+function newQueue(over: Partial<NewQueue> = {}): NewQueue {
+  return {
+    id: newId('q'),
+    owner_id: 'local',
+    project: 'sprites',
+    title: 'Batch 07',
+    intro: null,
+    mode: 'single',
+    feedback: 'optional',
+    identity: 'name_email',
+    order: 'coverage',
+    completion: {},
+    share_token: null,
+    created_at: T0,
+    ...over,
+  };
+}
+
+function newCard(ref: string, over: Partial<NewCard> = {}): NewCard {
+  const id = newId('c');
+  return {
+    id,
+    ref,
+    prompt: null,
+    meta: { batch: 7 },
+    items: [
+      {
+        id: newId('i'),
+        kind: 'image',
+        ref,
+        meta: { src_kind: 'path' },
+        blob_sha: 'a'.repeat(64),
+        text: null,
+        mime: 'image/png',
+        width: 64,
+        height: 64,
+        duration_ms: null,
+      },
+    ],
+    ...over,
+  };
+}
+
+function newReviewer(queueId: string, hash: string, over: Partial<NewReviewer> = {}): NewReviewer {
+  return {
+    id: newId('rv'),
+    queue_id: queueId,
+    name: `reviewer ${hash}`,
+    email: `${hash}@example.com`,
+    email_hash: hash,
+    created_at: T0,
+    ...over,
+  };
+}
+
+function judgment(cardId: string, reviewerId: string, verdict: Verdict = 'accept', at = T0): NewJudgment {
+  return { id: newId('j'), card_id: cardId, reviewer_id: reviewerId, verdict, note: null, ms: 900, created_at: at };
+}
+
+describe('SqliteStore', () => {
+  let store: SqliteStore;
+
+  beforeEach(() => {
+    store = new SqliteStore(':memory:');
+  });
+
+  // --- queues --------------------------------------------------------------
+
+  it('creates, gets and lists queues, filtering by project', async () => {
+    const a = await store.createQueue(newQueue({ project: 'sprites', title: 'A' }));
+    const b = await store.createQueue(newQueue({ project: 'rp', title: 'B', completion: { min_reviews_per_card: 2 } }));
+
+    expect(a.status).toBe('open');
+    expect(a.closed_at).toBeNull();
+    expect(a.order).toBe('coverage');
+    expect(a.completion).toEqual({});
+
+    const fetched = await store.getQueue(b.id);
+    expect(fetched?.completion).toEqual({ min_reviews_per_card: 2 });
+    expect(await store.getQueue('q_missing')).toBeUndefined();
+
+    const all = await store.listQueues();
+    expect(all.map((q) => q.id).sort()).toEqual([a.id, b.id].sort());
+    const sprites = await store.listQueues({ project: 'sprites' });
+    expect(sprites.map((q) => q.id)).toEqual([a.id]);
+  });
+
+  it('closes idempotently and keeps the first closed_at', async () => {
+    const q = await store.createQueue(newQueue());
+    const first = await store.closeQueue(q.id, '2026-09-09T13:00:00.000Z');
+    expect(first.status).toBe('closed');
+    expect(first.closed_at).toBe('2026-09-09T13:00:00.000Z');
+
+    const second = await store.closeQueue(q.id, '2026-09-09T14:00:00.000Z');
+    expect(second.closed_at).toBe('2026-09-09T13:00:00.000Z');
+
+    await expect(store.closeQueue('q_missing', T0)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('sets and looks up a share token', async () => {
+    const q = await store.createQueue(newQueue());
+    expect(await store.getQueueByShareToken('nope')).toBeUndefined();
+    await store.setShareToken(q.id, 'tok123');
+    expect((await store.getQueueByShareToken('tok123'))?.id).toBe(q.id);
+    expect((await store.getQueue(q.id))?.share_token).toBe('tok123');
+    await expect(store.setShareToken('q_missing', 'x')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  // --- cards & items -------------------------------------------------------
+
+  it('appends cards with continuing positions across batches', async () => {
+    const q = await store.createQueue(newQueue());
+    await store.addCards(q.id, [newCard('s001.png'), newCard('s002.png'), newCard('s003.png')]);
+    await store.addCards(q.id, [newCard('s004.png'), newCard('s005.png')]);
+
+    const cards = await store.cardsForQueue(q.id);
+    expect(cards.map((c) => c.position)).toEqual([0, 1, 2, 3, 4]);
+    expect(cards.map((c) => c.ref)).toEqual(['s001.png', 's002.png', 's003.png', 's004.png', 's005.png']);
+    expect(cards[0]?.meta).toEqual({ batch: 7 });
+    expect(cards[0]?.items).toHaveLength(1);
+    expect(cards[0]?.items[0]?.position).toBe(0);
+    expect(cards[0]?.items[0]?.mime).toBe('image/png');
+    expect(cards[0]?.items[0]?.meta).toEqual({ src_kind: 'path' });
+    // Plain objects, not null-prototype rows.
+    expect(Object.getPrototypeOf(cards[0]?.meta ?? {})).toBe(Object.prototype);
+
+    await expect(store.addCards('q_missing', [newCard('x.png')])).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('numbers multiple items on a card from 0 in the given order', async () => {
+    const q = await store.createQueue(newQueue({ mode: 'pair' }));
+    const card = newCard('pair-1');
+    card.items = [
+      { ...card.items[0]!, id: newId('i'), ref: 'a.png' },
+      { ...card.items[0]!, id: newId('i'), ref: 'b.png' },
+    ];
+    await store.addCards(q.id, [card]);
+    const [stored] = await store.cardsForQueue(q.id);
+    expect(stored?.items.map((i) => [i.position, i.ref])).toEqual([
+      [0, 'a.png'],
+      [1, 'b.png'],
+    ]);
+  });
+
+  it('gets one card and scopes items to their queue', async () => {
+    const q1 = await store.createQueue(newQueue());
+    const q2 = await store.createQueue(newQueue({ project: 'other' }));
+    const c1 = newCard('own.png');
+    const c2 = newCard('foreign.png');
+    await store.addCards(q1.id, [c1]);
+    await store.addCards(q2.id, [c2]);
+
+    expect((await store.getCard(c1.id))?.ref).toBe('own.png');
+    expect(await store.getCard('c_missing')).toBeUndefined();
+
+    const ownItem = c1.items[0]!.id;
+    const foreignItem = c2.items[0]!.id;
+    expect((await store.itemInQueue(q1.id, ownItem))?.id).toBe(ownItem);
+    expect(await store.itemInQueue(q1.id, foreignItem)).toBeUndefined();
+  });
+
+  // --- blobs ---------------------------------------------------------------
+
+  it('stores and reads blob metadata idempotently', async () => {
+    const sha = 'b'.repeat(64);
+    expect(await store.getBlobMeta(sha)).toBeUndefined();
+    await store.putBlobMeta({ sha256: sha, mime: 'image/png', bytes: 1234, created_at: T0 });
+    await store.putBlobMeta({ sha256: sha, mime: 'image/png', bytes: 1234, created_at: T0 });
+    expect(await store.getBlobMeta(sha)).toEqual({ sha256: sha, mime: 'image/png', bytes: 1234, created_at: T0 });
+  });
+
+  // --- reviewers -----------------------------------------------------------
+
+  it('upserts a reviewer to the same row and bumps last_seen_at', async () => {
+    const q = await store.createQueue(newQueue());
+    const first = await store.upsertReviewer(newReviewer(q.id, 'hash-1'));
+    expect(first.last_seen_at).toBe(T0);
+
+    const later = '2026-09-09T15:30:00.000Z';
+    const second = await store.upsertReviewer(newReviewer(q.id, 'hash-1', { created_at: later }));
+    expect(second.id).toBe(first.id);
+    expect(second.created_at).toBe(T0);
+    expect(second.last_seen_at).toBe(later);
+
+    const other = await store.upsertReviewer(newReviewer(q.id, 'hash-2'));
+    expect(other.id).not.toBe(first.id);
+
+    expect((await store.getReviewer(first.id))?.email_hash).toBe('hash-1');
+    expect(await store.getReviewer('rv_missing')).toBeUndefined();
+    expect((await store.reviewersForQueue(q.id)).map((r) => r.id).sort()).toEqual([first.id, other.id].sort());
+
+    await store.touchReviewer(first.id, '2026-09-10T00:00:00.000Z');
+    expect((await store.getReviewer(first.id))?.last_seen_at).toBe('2026-09-10T00:00:00.000Z');
+  });
+
+  // --- serving & judgments -------------------------------------------------
+
+  /** q with 3 cards, 3 reviewers, judgment counts per card: c0=2, c1=1, c2=0. */
+  async function seeded() {
+    const q = await store.createQueue(newQueue());
+    const cards = [newCard('c0.png'), newCard('c1.png'), newCard('c2.png')];
+    await store.addCards(q.id, cards);
+    const rvA = await store.upsertReviewer(newReviewer(q.id, 'a'));
+    const rvB = await store.upsertReviewer(newReviewer(q.id, 'b'));
+    const rvC = await store.upsertReviewer(newReviewer(q.id, 'c'));
+    await store.insertJudgment(judgment(cards[0]!.id, rvA.id));
+    await store.insertJudgment(judgment(cards[0]!.id, rvB.id, 'reject'));
+    await store.insertJudgment(judgment(cards[1]!.id, rvA.id, 'skip'));
+    return { q, cards, rvA, rvB, rvC };
+  }
+
+  it('coverage order serves the least-judged unseen card', async () => {
+    const { q, cards, rvC } = await seeded();
+    const next = await store.nextCardFor(q.id, rvC.id, 'coverage');
+    expect(next?.id).toBe(cards[2]!.id);
+    expect(next?.items).toHaveLength(1);
+  });
+
+  it('fixed order serves by position', async () => {
+    const { q, cards, rvC } = await seeded();
+    const next = await store.nextCardFor(q.id, rvC.id, 'fixed');
+    expect(next?.id).toBe(cards[0]!.id);
+  });
+
+  it('skips cards the reviewer already judged and stops when none are left', async () => {
+    const { q, cards, rvA } = await seeded();
+    const next = await store.nextCardFor(q.id, rvA.id, 'fixed');
+    expect(next?.id).toBe(cards[2]!.id);
+    await store.insertJudgment(judgment(cards[2]!.id, rvA.id));
+    expect(await store.nextCardFor(q.id, rvA.id, 'fixed')).toBeUndefined();
+    expect(await store.nextCardFor(q.id, rvA.id, 'coverage')).toBeUndefined();
+  });
+
+  it('rejects a second judgment for the same (card, reviewer)', async () => {
+    const { cards, rvA } = await seeded();
+    await expect(store.insertJudgment(judgment(cards[0]!.id, rvA.id, 'reject'))).rejects.toBeInstanceOf(
+      DuplicateJudgmentError,
+    );
+  });
+
+  it('returns the inserted judgment and lists them per queue', async () => {
+    const { q, cards, rvC } = await seeded();
+    const j = await store.insertJudgment({
+      id: newId('j'),
+      card_id: cards[2]!.id,
+      reviewer_id: rvC.id,
+      verdict: 'reject',
+      note: 'hands are wrong',
+      ms: 1200,
+      created_at: '2026-09-09T12:05:00.000Z',
+    });
+    expect(j.verdict).toBe('reject');
+    expect(j.note).toBe('hands are wrong');
+    expect(j.ms).toBe(1200);
+
+    const all = await store.judgmentsForQueue(q.id);
+    expect(all).toHaveLength(4);
+    expect(all.at(-1)?.id).toBe(j.id);
+
+    expect(await store.judgedCountForReviewer(q.id, rvC.id)).toBe(1);
+    const { rvA } = { rvA: (await store.reviewersForQueue(q.id)).find((r) => r.email_hash === 'a')! };
+    expect(await store.judgedCountForReviewer(q.id, rvA.id)).toBe(2);
+  });
+
+  it('deletes a judgment only inside the undo window', async () => {
+    const { cards, rvC } = await seeded();
+    const at = '2026-09-09T12:00:04.000Z';
+    const now = '2026-09-09T12:00:05.000Z';
+    await store.insertJudgment(judgment(cards[2]!.id, rvC.id, 'accept', at));
+    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(true);
+    // Gone now, so a second attempt is a no-op.
+    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(false);
+
+    // Too old to undo.
+    await store.insertJudgment(judgment(cards[2]!.id, rvC.id, 'accept', '2026-09-09T11:00:00.000Z'));
+    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(false);
+  });
+
+  it('counts a queue, ignoring reviewers who have not judged', async () => {
+    const { q } = await seeded();
+    expect(await store.countsForQueue(q.id)).toEqual({
+      cards: 3,
+      judged: 2,
+      judgments: 3,
+      reviewers: 2, // rvC joined but judged nothing
+      min_per_card: 0,
+      mean_per_card: 1,
+    });
+  });
+
+  it('counts an empty queue without dividing by zero', async () => {
+    const q = await store.createQueue(newQueue());
+    expect(await store.countsForQueue(q.id)).toEqual({
+      cards: 0,
+      judged: 0,
+      judgments: 0,
+      reviewers: 0,
+      min_per_card: 0,
+      mean_per_card: 0,
+    });
+  });
+
+  it('rounds mean_per_card to two decimals', async () => {
+    const q = await store.createQueue(newQueue());
+    const cards = [newCard('a'), newCard('b'), newCard('c')];
+    await store.addCards(q.id, cards);
+    const rv = await store.upsertReviewer(newReviewer(q.id, 'a'));
+    const rv2 = await store.upsertReviewer(newReviewer(q.id, 'b'));
+    await store.insertJudgment(judgment(cards[0]!.id, rv.id));
+    await store.insertJudgment(judgment(cards[0]!.id, rv2.id));
+    await store.insertJudgment(judgment(cards[1]!.id, rv.id));
+    await store.insertJudgment(judgment(cards[2]!.id, rv.id));
+    const counts = await store.countsForQueue(q.id);
+    expect(counts.mean_per_card).toBe(1.33);
+    expect(counts.min_per_card).toBe(1);
+  });
+
+  it('closes cleanly', async () => {
+    await expect(store.close()).resolves.toBeUndefined();
+  });
+});
