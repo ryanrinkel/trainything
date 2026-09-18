@@ -17,6 +17,7 @@ import type {
   Mode,
   NewCard,
   NewItem,
+  ItemKind,
 } from '../core/model.js';
 import { ValidationError } from '../core/model.js';
 import type { Store } from '../core/store.js';
@@ -24,7 +25,7 @@ import { blobSha, isBlobSrc, isHttpSrc, normalizeCards, type NormalizedItem } fr
 import { parseManifest } from '../core/ingest/manifest.js';
 import { mapRecords, parseCsv, selectArray } from '../core/ingest/mapping.js';
 import { limitCards, sortCards } from '../core/ingest/order.js';
-import { cardsFromPaths, mimeForPath, DEFAULT_MIME } from '../core/ingest/paths.js';
+import { cardsFromPaths, kindForPath, mimeForPath, DEFAULT_MIME } from '../core/ingest/paths.js';
 import { LARGE_ITEM_BYTES, probeImage, probeMedia } from './probe.js';
 
 const SIDECAR_NAME = 'items.jsonl';
@@ -75,6 +76,26 @@ async function expandDir(dir: string): Promise<string[]> {
     .map((e) => e.name)
     .sort()
     .map((name) => path.join(dir, name));
+}
+
+/** What `add <dir>` would pick up, by kind, for the wizard to describe before it asks. */
+export interface FolderScan {
+  counts: Partial<Record<ItemKind, number>>;
+  total: number;
+  sidecar: boolean;
+}
+
+export async function scanFolder(dir: string): Promise<FolderScan> {
+  const files = await expandDir(dir).catch(() => [] as string[]);
+  const counts: Partial<Record<ItemKind, number>> = {};
+  for (const file of files) {
+    const kind = kindForPath(file);
+    counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  const sidecar = await stat(path.join(dir, SIDECAR_NAME))
+    .then((s) => s.isFile())
+    .catch(() => false);
+  return { counts, total: files.length, sidecar };
 }
 
 /**
@@ -326,7 +347,7 @@ export async function materialize(args: {
   for (const card of normalized) {
     const items: NewItem[] = [];
     for (const item of card.items) items.push(await materializeItem(ctx, item));
-    cards.push({ id: newId('c'), ref: card.ref, prompt: card.prompt, meta: card.meta, items });
+    cards.push({ id: newId('c'), ref: card.ref, prompt: card.prompt, label: card.label, meta: card.meta, items });
   }
 
   return { cards, warnings };

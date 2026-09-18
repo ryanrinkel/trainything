@@ -37,6 +37,7 @@ function newCard(ref: string, over: Partial<NewCard> = {}): NewCard {
     id,
     ref,
     prompt: null,
+    label: null,
     meta: { batch: 7 },
     items: [
       {
@@ -176,6 +177,16 @@ describe('SqliteStore', () => {
     expect(stored?.items.map((i) => [i.position, i.ref])).toEqual([
       [0, 'a.png'],
       [1, 'b.png'],
+    ]);
+  });
+
+  it('round-trips a card label, defaulting to null', async () => {
+    const q = await store.createQueue(newQueue({ share_token: 'tok_label' }));
+    await store.addCards(q.id, [newCard('happy.mp4', { label: 'happy' }), newCard('idle.mp4')]);
+    const cards = await store.cardsForQueue(q.id);
+    expect(cards.map((c) => [c.ref, c.label])).toEqual([
+      ['happy.mp4', 'happy'],
+      ['idle.mp4', null],
     ]);
   });
 

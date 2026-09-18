@@ -110,6 +110,8 @@ export interface Card {
   position: number;
   ref: string;
   prompt: string | null;
+  /** Shown to the reviewer above the media ("happy", "Mira, variant 3"); presentation only. */
+  label: string | null;
   meta: Record<string, unknown>;
 }
 
@@ -182,6 +184,8 @@ export const CardInputSchema = z
   .object({
     ref: z.string().optional(),
     prompt: z.string().optional(),
+    /** a heading the reviewer sees; unlike `ref` it is meant to be read */
+    label: z.string().optional(),
     meta: z.record(z.string(), z.unknown()).optional(),
     // short-form item fields
     kind: z.enum(ITEM_KINDS).optional(),
@@ -216,6 +220,8 @@ export const FieldMapSchema = z
     ref: z.string().optional(),
     /** path or template for a per-card prompt (the queue's default `prompt` applies otherwise) */
     prompt: z.string().optional(),
+    /** path or template for a per-card label the reviewer sees above the media */
+    label: z.string().optional(),
     kind: z.enum(ITEM_KINDS).optional(),
     /** single mode: the card's one item */
     text: z.string().optional(),
@@ -288,6 +294,7 @@ export interface NewCard {
   id: string;
   ref: string;
   prompt: string | null;
+  label: string | null;
   meta: Record<string, unknown>;
   items: NewItem[];
 }
@@ -390,6 +397,7 @@ export interface ReviewerCard {
   id: string;
   ref: string;
   prompt: string | null;
+  label: string | null;
   meta: Record<string, unknown>;
   items: ReviewerItem[];
 }
@@ -496,6 +504,7 @@ export interface ResultsCard {
   id: string;
   ref: string;
   prompt: string | null;
+  label: string | null;
   meta: Record<string, unknown>;
   items: ResultsItem[];
   judgments: ResultsJudgment[];

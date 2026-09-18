@@ -256,7 +256,7 @@ const DEFAULT_TEXT_FIELDS = ['text', 'line', 'content'] as const;
 const DEFAULT_REF_PATHS = ['.id', '.ref'] as const;
 const CHAT_REF_PATHS = ['.metadata.pair_id', '.metadata.id'] as const;
 
-type MissKind = 'skip' | 'ref' | 'item-ref' | 'prompt';
+type MissKind = 'skip' | 'ref' | 'item-ref' | 'prompt' | 'label';
 
 interface Miss {
   kind: MissKind;
@@ -288,6 +288,8 @@ class Misses {
           return `${m.field}: ${n} had no usable value at ${m.spec} and used the default item ref`;
         case 'prompt':
           return `${m.field}: ${n} had no value at ${m.spec} and use the queue's default prompt`;
+        case 'label':
+          return `${m.field}: ${n} had no value at ${m.spec} and show no label`;
       }
     });
   }
@@ -451,6 +453,12 @@ function mapOne(
     const prompt = resolvePayload(map.prompt, record);
     if (prompt === undefined) misses.note('prompt', 'prompt', map.prompt);
     else card.prompt = prompt;
+  }
+
+  if (map.label !== undefined) {
+    const label = resolvePayload(map.label, record);
+    if (label === undefined) misses.note('label', 'label', map.label);
+    else card.label = label;
   }
 
   const meta = collectMeta(record, map.meta);

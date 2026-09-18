@@ -12,10 +12,22 @@ describe('normalizeCards — forms', () => {
       {
         ref: 's042',
         prompt: 'Hair correct?',
+        label: null,
         meta: {},
         items: [{ kind: 'image', ref: 's042.png', meta: {}, src: './out/s042.png', text: null }],
       },
     ]);
+  });
+
+  it('keeps a trimmed label, and treats a blank one as none', () => {
+    const { cards } = normalizeCards(
+      [
+        { ref: 'happy', kind: 'video', src: './clips/happy.mp4', label: '  happy ' },
+        { ref: 'sad', kind: 'video', src: './clips/sad.mp4', label: '   ' },
+      ],
+      single,
+    );
+    expect(cards.map((c) => c.label)).toEqual(['happy', null]);
   });
 
   it('accepts long form', () => {

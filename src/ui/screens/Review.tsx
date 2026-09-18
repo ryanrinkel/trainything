@@ -142,6 +142,7 @@ export function Review({
           <p className="muted">{flow.loading ? 'Loading...' : ''}</p>
         ) : (
           <>
+            {card.label ? <h2 className="card-label">{card.label}</h2> : null}
             {card.prompt ? <p className="prompt">{card.prompt}</p> : null}
             <Media card={card} mode={meta.mode} />
             {flow.canAddNote && !flow.noteOpen ? (

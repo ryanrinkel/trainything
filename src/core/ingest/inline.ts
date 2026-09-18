@@ -21,6 +21,7 @@ export interface NormalizedItem {
 export interface NormalizedCard {
   ref: string;
   prompt: string | null;
+  label: string | null;
   meta: Record<string, unknown>;
   items: NormalizedItem[];
 }
@@ -127,8 +128,9 @@ function normalizeCard(input: CardInput, index: number, opts: { mode: Mode; star
   }));
 
   const prompt = input.prompt !== undefined && input.prompt.trim() !== '' ? input.prompt : null;
+  const shown = input.label !== undefined && input.label.trim() !== '' ? input.label.trim() : null;
 
-  return { ref: cardRef, prompt, meta: input.meta ?? {}, items };
+  return { ref: cardRef, prompt, label: shown, meta: input.meta ?? {}, items };
 }
 
 /**

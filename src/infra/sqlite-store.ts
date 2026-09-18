@@ -267,7 +267,7 @@ export class SqliteStore implements Store {
     if (!exists) throw new NotFoundError('queue', queueId);
 
     const insertCard = this.db.prepare(
-      `INSERT INTO cards (id, queue_id, position, ref, prompt, meta_json) VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cards (id, queue_id, position, ref, prompt, label, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertItem = this.db.prepare(
       `INSERT INTO items
@@ -281,7 +281,15 @@ export class SqliteStore implements Store {
         | undefined;
       const start = maxRow && maxRow['m'] !== null && maxRow['m'] !== undefined ? num(maxRow['m']) + 1 : 0;
       cards.forEach((card, i) => {
-        insertCard.run(card.id, queueId, start + i, card.ref, card.prompt, JSON.stringify(card.meta ?? {}));
+        insertCard.run(
+          card.id,
+          queueId,
+          start + i,
+          card.ref,
+          card.prompt,
+          card.label,
+          JSON.stringify(card.meta ?? {}),
+        );
         card.items.forEach((item, j) => {
           insertItem.run(
             item.id,
@@ -328,6 +336,7 @@ export class SqliteStore implements Store {
         position: num(r['position']),
         ref: str(r['ref']),
         prompt: strOrNull(r['prompt']),
+        label: strOrNull(r['label']),
         meta: json(r['meta_json']),
         items: items.get(id) ?? [],
       };

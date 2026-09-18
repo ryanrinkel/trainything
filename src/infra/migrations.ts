@@ -90,4 +90,7 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE queues ADD COLUMN prompt TEXT;
   ALTER TABLE queues ADD COLUMN target INTEGER;
   `,
+  // 004 — per-card label: the one piece of card metadata the reviewer is
+  // meant to read (dogfood 2026-09-15: an emotion clip needs its emotion).
+  `ALTER TABLE cards ADD COLUMN label TEXT;`,
 ];

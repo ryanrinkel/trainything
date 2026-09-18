@@ -96,7 +96,7 @@ function sidecarLabel(line: CardInput, index: number): string {
 
 /**
  * One card per path, in the given order. A sidecar (`items.jsonl` next to the
- * files) overrides prompt/ref/meta/kind, or replaces the card body entirely
+ * files) overrides prompt/label/ref/meta/kind, or replaces the card body entirely
  * when it carries long-form `items`.
  */
 export function cardsFromPaths(
@@ -126,6 +126,7 @@ export function cardsFromPaths(
     const card: CardInput = {
       ref: line.ref ?? base,
       ...(line.prompt !== undefined ? { prompt: line.prompt } : {}),
+      ...(line.label !== undefined ? { label: line.label } : {}),
       ...(line.meta !== undefined ? { meta: line.meta } : {}),
     };
     if (line.items !== undefined) {

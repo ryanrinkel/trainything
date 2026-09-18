@@ -232,6 +232,7 @@ describe('mapRecords with an explicit map', () => {
       prompt: '.q',
     });
     expect(cards[0]).toMatchObject({ ref: 'a', text: '3', kind: 'text', prompt: 'Good?' });
+    expect(cards[0]).not.toHaveProperty('label');
 
     const { cards: json } = mapRecords([{ obj: { x: 1 } }], { text: '.obj' });
     expect(json[0]?.text).toBe('{"x":1}');
@@ -296,6 +297,20 @@ describe('mapRecords with an explicit map', () => {
     );
     expect(cards.map((c) => c.ref)).toEqual(['a', '2', '3']);
     expect(warnings).toEqual(['ref: 2 records had no usable value at .id and used the record index instead']);
+  });
+
+  it('maps a label from a path or a template, and says once when it is missing', () => {
+    const records = [
+      { id: 'a', text: 'x', emotion: 'happy' },
+      { id: 'b', text: 'y', emotion: 'sad' },
+      { id: 'c', text: 'z' },
+    ];
+    const templated = mapRecords(records, { label: 'Emotion: {emotion}' });
+    expect(templated.cards.map((c) => c.label)).toEqual(['Emotion: happy', 'Emotion: sad', 'Emotion: ']);
+
+    const pathed = mapRecords(records, { label: '.emotion' });
+    expect(pathed.cards.map((c) => c.label)).toEqual(['happy', 'sad', undefined]);
+    expect(pathed.warnings).toEqual(['label: 1 record had no value at .emotion and show no label']);
   });
 
   it('never throws for a missing prompt, it just says so once', () => {

@@ -10,7 +10,7 @@ import {
   type Mode,
   type NewCard,
 } from '../../src/core/model.js';
-import { expandPaths, ingestRequest, loadSidecars, materialize } from '../../src/infra/materialize.js';
+import { expandPaths, ingestRequest, loadSidecars, materialize, scanFolder } from '../../src/infra/materialize.js';
 import { MemoryBlobMetaStore, MemoryBlobStore } from '../helpers/memory-blobs.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -498,5 +498,24 @@ describe('sort, limit and sample on the other sources', () => {
     });
     expect(cards).toHaveLength(1);
     expect(warnings).toEqual(['dropped 2 cards (limit/sample)']);
+  });
+});
+
+describe('scanFolder', () => {
+  it('counts what add would pick up, by kind, and notices the sidecar', async () => {
+    expect(await scanFolder(path.join(FIXTURES, 'sprites-sidecar'))).toEqual({
+      counts: { image: 3 },
+      total: 3,
+      sidecar: true,
+    });
+    expect(await scanFolder(path.join(FIXTURES, 'from'))).toEqual({
+      counts: { file: 4 },
+      total: 4,
+      sidecar: false,
+    });
+  });
+
+  it('reports an empty scan for a missing directory', async () => {
+    expect(await scanFolder(path.join(FIXTURES, 'nope'))).toEqual({ counts: {}, total: 0, sidecar: false });
   });
 });

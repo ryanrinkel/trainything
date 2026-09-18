@@ -47,6 +47,7 @@
       "id": "c_p01",
       "ref": "p01",
       "prompt": "Which is more on-model?",
+      "label": null,
       "meta": {},
       "items": [
         {
@@ -113,6 +114,7 @@
       "id": "c_p02",
       "ref": "p02",
       "prompt": "Which is more on-model?",
+      "label": null,
       "meta": {},
       "items": [
         {
@@ -172,6 +174,7 @@
       "id": "c_p03",
       "ref": "p03",
       "prompt": null,
+      "label": null,
       "meta": {},
       "items": [
         {

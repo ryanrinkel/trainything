@@ -152,6 +152,7 @@ export function singleFixture(): Fixture {
       position: i + 1,
       ref,
       prompt: 'Does the hair match the reference?',
+      label: null,
       meta: i === 0 ? { pixel_art: true } : {},
       items: [imageItem(id, 1, `${ref}.png`, sha(i + 1))],
     };
@@ -221,7 +222,7 @@ export function pairFixture(): Fixture {
   const mk = (ref: string, position: number, prompt: string | null, items: (id: string) => Item[]): CardWithItems => {
     const id = `c_${ref}`;
     cardIds.set(ref, id);
-    return { id, queue_id: queue.id, position, ref, prompt, meta: {}, items: items(id) };
+    return { id, queue_id: queue.id, position, ref, prompt, label: null, meta: {}, items: items(id) };
   };
 
   const cards: CardWithItems[] = [

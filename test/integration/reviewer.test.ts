@@ -95,6 +95,7 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
       id: `c_${opts.id}_${ref}`,
       ref,
       prompt: 'Does the hair match the reference?',
+      label: null,
       meta: {},
       items: [
         {
@@ -117,6 +118,7 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
       id: `c_${opts.id}_${ref}`,
       ref,
       prompt: null,
+      label: null,
       meta: {},
       items: [
         {
@@ -572,6 +574,54 @@ describe('reviewer routes', () => {
     // So is an inline text item (no blob) and an unknown id.
     expect((await get(`/api/r/${mine.token}/media/i_q_media_line-1`)).status).toBe(404);
     expect((await get(`/api/r/${mine.token}/media/i_nope`)).status).toBe(404);
+  });
+
+  it('honours single-byte ranges with 206, and answers an impossible one with 416', async () => {
+    const mine = await seedQueue({ id: 'q_range', refs: ['s001'], texts: [] });
+    const original = new Uint8Array(await readFile(path.join(SPRITES, 's001.png')));
+    const size = original.byteLength;
+    const url = `/api/r/${mine.token}/media/i_q_range_s001`;
+    const ranged = (range: string) => app.request(url, { headers: { Range: range } });
+
+    // The whole thing advertises that ranges are welcome.
+    const whole = await get(url);
+    expect(whole.status).toBe(200);
+    expect(whole.headers.get('accept-ranges')).toBe('bytes');
+    expect(whole.headers.get('content-range')).toBeNull();
+
+    // Safari's probe.
+    const probe = await ranged('bytes=0-1');
+    expect(probe.status).toBe(206);
+    expect(probe.headers.get('content-range')).toBe(`bytes 0-1/${size}`);
+    expect(probe.headers.get('content-length')).toBe('2');
+    expect(probe.headers.get('content-type')).toBe('image/png');
+    expect(probe.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(new Uint8Array(await probe.arrayBuffer())).toEqual(original.subarray(0, 2));
+
+    // A seek: from an offset to the end.
+    const tail = await ranged('bytes=100-');
+    expect(tail.status).toBe(206);
+    expect(tail.headers.get('content-range')).toBe(`bytes 100-${size - 1}/${size}`);
+    expect(tail.headers.get('content-length')).toBe(String(size - 100));
+    expect(new Uint8Array(await tail.arrayBuffer())).toEqual(original.subarray(100));
+
+    // The last 50 bytes (players read the moov atom from the end).
+    const suffix = await ranged('bytes=-50');
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get('content-range')).toBe(`bytes ${size - 50}-${size - 1}/${size}`);
+    expect(new Uint8Array(await suffix.arrayBuffer())).toEqual(original.subarray(size - 50));
+
+    // Past the end.
+    const beyond = await ranged(`bytes=${size}-`);
+    expect(beyond.status).toBe(416);
+    expect(beyond.headers.get('content-range')).toBe(`bytes */${size}`);
+    expect((await beyond.arrayBuffer()).byteLength).toBe(0);
+
+    // Multi-range is ignored, not honoured: the whole body with 200.
+    const multi = await ranged('bytes=0-1,4-5');
+    expect(multi.status).toBe(200);
+    expect(multi.headers.get('content-length')).toBe(String(size));
+    expect((await multi.arrayBuffer()).byteLength).toBe(size);
   });
 
   it('maps cards to media urls without leaking the blob sha', async () => {

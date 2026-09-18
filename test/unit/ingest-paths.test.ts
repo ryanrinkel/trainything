@@ -80,13 +80,14 @@ describe('cardsFromPaths', () => {
 
   it('lets a sidecar line matched by basename(src) override ref/prompt/meta/kind', () => {
     const sidecar: CardInput[] = [
-      { src: 's001.png', ref: 'mira-hair-01', prompt: 'Is the hair red?', meta: { seed: 101 } },
+      { src: 's001.png', ref: 'mira-hair-01', prompt: 'Is the hair red?', label: 'Mira, hair 01', meta: { seed: 101 } },
     ];
     const { cards, warnings } = cardsFromPaths(paths, sidecar);
     expect(warnings).toEqual([]);
     expect(cards[0]).toEqual({
       ref: 'mira-hair-01',
       prompt: 'Is the hair red?',
+      label: 'Mira, hair 01',
       meta: { seed: 101 },
       src: '/out/s001.png',
       kind: 'image',

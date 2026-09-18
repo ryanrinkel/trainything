@@ -4,13 +4,15 @@
  * Single mode renders the one item. Pair mode labels the two items A and B --
  * side by side in landscape, stacked in portrait, which is CSS, not a branch.
  *
- * Audio and video get the browser's own player for the prototype. Waveforms
- * and Space-to-play are post-prototype (plan, "After the prototype").
+ * Audio gets the browser's own player for the prototype; video too, but it
+ * autoplays and loops (Video.tsx). Waveforms and Space-to-play are
+ * post-prototype (plan, "After the prototype").
  */
 import type { Mode, ReviewerCard, ReviewerItem } from '../../core/model.js';
 import { FileItem } from './File.js';
 import { ImageItem } from './Image.js';
 import { TextItem } from './Text.js';
+import { VideoItem } from './Video.js';
 
 function One({ item }: { item: ReviewerItem }) {
   switch (item.kind) {
@@ -30,9 +32,7 @@ function One({ item }: { item: ReviewerItem }) {
       return item.media_url === null ? (
         <FileItem item={item} />
       ) : (
-        <div className="av-stage">
-          <video controls playsInline preload="metadata" src={item.media_url} />
-        </div>
+        <VideoItem item={{ ...item, media_url: item.media_url }} />
       );
     case 'file':
     default:

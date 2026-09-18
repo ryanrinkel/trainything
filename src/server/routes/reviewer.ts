@@ -11,6 +11,8 @@
  * `core/completion.ts` own them; this file composes store calls around them.
  */
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
@@ -35,7 +37,29 @@ import {
 import { nextDecision, validateJudgment } from '../../core/serving.js';
 import { REVIEWER_COOKIE, requestIsHttps, reviewerCookieHeader, signReviewer, verifyReviewer } from '../cookies.js';
 import type { AppDeps } from '../deps.js';
+import { parseRange } from '../range.js';
 import { jsonBody, nowDate, nowIso } from '../util.js';
+
+/**
+ * Bytes `start..end` (inclusive) of a blob as a response body. Streams from
+ * disk when the store has a local path, so a video is never held in memory
+ * whole; a store without one (hosted, or the in-memory test double) is read
+ * and sliced. The slice is copied into an exact-size ArrayBuffer: a pooled
+ * Buffer would leak its neighbours into the response.
+ */
+async function blobBody(deps: AppDeps, sha: string, start: number, end: number): Promise<ReadableStream | ArrayBuffer> {
+  let filePath: string | undefined;
+  try {
+    filePath = deps.blobs.localPath(sha);
+  } catch {
+    filePath = undefined;
+  }
+  if (filePath !== undefined) {
+    return Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream;
+  }
+  const bytes = await deps.blobs.read(sha);
+  return new Uint8Array(bytes.subarray(start, end + 1)).buffer;
+}
 
 /** Design §7.2: "a single-step undo, available for ~5 s after a judgment". */
 const UNDO_WINDOW_MS = 5_000;
@@ -123,7 +147,7 @@ async function toReviewerCard(
     });
   }
   // The server resolves the queue's default prompt so the SPA never has to.
-  return { id: card.id, ref: card.ref, prompt: card.prompt ?? queue.prompt, meta: card.meta, items };
+  return { id: card.id, ref: card.ref, prompt: card.prompt ?? queue.prompt, label: card.label, meta: card.meta, items };
 }
 
 export function reviewerRoutes(deps: AppDeps): Hono {
@@ -283,27 +307,30 @@ export function reviewerRoutes(deps: AppDeps): Hono {
     const item = await deps.store.itemInQueue(queue.id, itemId);
     if (item === undefined || item.blob_sha === null) throw new NotFoundError('item', itemId);
 
-    const meta = await deps.store.getBlobMeta(item.blob_sha);
-    let bytes: Uint8Array;
-    try {
-      bytes = await deps.blobs.read(item.blob_sha);
-    } catch {
-      throw new NotFoundError('blob', itemId);
-    }
+    const sha = item.blob_sha;
+    const meta = await deps.store.getBlobMeta(sha);
+    const size = await deps.blobs.size(sha);
+    if (size === undefined) throw new NotFoundError('blob', itemId);
 
-    const headers = {
+    const headers: Record<string, string> = {
       'Content-Type': item.mime ?? meta?.mime ?? 'application/octet-stream',
-      'Content-Length': String(bytes.byteLength),
+      'Accept-Ranges': 'bytes',
       // Content-addressed: the bytes behind this URL can never change.
       // `private` because the URL carries a share token.
       'Cache-Control': 'private, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     };
 
-    if (c.req.method === 'HEAD') return c.body(null, 200, headers);
-    // Copy into an exact-size ArrayBuffer: a pooled Buffer would leak its
-    // neighbours into the response.
-    return c.body(new Uint8Array(bytes).buffer, 200, headers);
+    if (c.req.method === 'HEAD') return c.body(null, 200, { ...headers, 'Content-Length': String(size) });
+
+    const range = parseRange(c.req.header('range'), size);
+    if (range === 'unsatisfiable') {
+      return c.body(null, 416, { ...headers, 'Content-Range': `bytes */${size}` });
+    }
+    const { start, end } = range ?? { start: 0, end: size - 1 };
+    headers['Content-Length'] = String(end - start + 1);
+    if (range !== undefined) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    return c.body(await blobBody(deps, sha, start, end), range === undefined ? 200 : 206, headers);
   });
 
   return r;

@@ -122,6 +122,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       // The card's own stored prompt, echoed as stored: null means the queue's
       // default (`queue.prompt`) applied — resolving it here would erase that.
       prompt: card.prompt,
+      label: card.label,
       meta: card.meta,
       items,
       judgments: cardJudgments,

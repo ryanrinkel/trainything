@@ -92,12 +92,13 @@ made, a human judges it one thing at a time in a browser, and you read back verd
 
 - **\`paths\`** — a folder, a glob, or a list of files; absolute or relative to your working
   directory. One file is one single-item card, \`kind\` comes from the extension and \`ref\` from the
-  filename. An \`items.jsonl\` next to the files is honoured as their manifest (refs, prompts, meta).
+  filename. An \`items.jsonl\` next to the files is honoured as their manifest (refs, prompts, labels, meta).
 - **\`manifest\`** — a JSONL file, one card per line: the explicit form. Short form (fields at top
   level) and long form (an \`items\` array) both work; a relative \`src\` resolves against the file:
 
   \`\`\`jsonl
   {"ref":"s042","kind":"image","src":"./out/s042.png","prompt":"Hair correct?"}
+  {"ref":"happy","kind":"video","src":"./clips/happy.mp4","label":"happy"}
   {"ref":"l0311","kind":"text","text":"\\"You always say that,\\" Ellis muttered."}
   {"ref":"p07","prompt":"Which is better?","items":[{"kind":"image","src":"./a.png","ref":"a"},{"kind":"image","src":"./b.png","ref":"b"}]}
   \`\`\`

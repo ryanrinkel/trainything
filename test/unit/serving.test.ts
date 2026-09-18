@@ -46,6 +46,7 @@ const CARD: CardWithItems = {
   position: 1,
   ref: 's001',
   prompt: null,
+  label: null,
   meta: {},
   items: [],
 };

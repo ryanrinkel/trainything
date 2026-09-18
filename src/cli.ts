@@ -296,6 +296,7 @@ const add = defineCommand({
     src: { type: 'string', description: 'SPEC for the card media path or URL' },
     ref: { type: 'string', description: 'SPEC for the card ref (default .id / .ref, else the record index)' },
     prompt: { type: 'string', description: 'SPEC for a per-card question (overrides the queue prompt)' },
+    label: { type: 'string', description: 'SPEC for a heading the reviewer sees above each card (.emotion)' },
     kind: { type: 'string', description: 'image | text | audio | video | file' },
     meta: { type: 'string', description: 'Fields to keep as metadata: a,b,c or * for the whole record' },
     a: { type: 'string', description: 'pair mode: SPEC for side A\'s text' },

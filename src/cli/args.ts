@@ -107,6 +107,7 @@ export interface MapFlags {
   src?: string | undefined;
   ref?: string | undefined;
   prompt?: string | undefined;
+  label?: string | undefined;
   kind?: string | undefined;
   meta?: string | undefined;
   /** pair mode: side A / side B, as text specs … */
@@ -153,6 +154,7 @@ export function buildFieldMap(flags: MapFlags): FieldMap | undefined {
   }
   if (flags.ref !== undefined && flags.ref !== '') map.ref = unescapeSpec(flags.ref);
   if (flags.prompt !== undefined && flags.prompt !== '') map.prompt = unescapeSpec(flags.prompt);
+  if (flags.label !== undefined && flags.label !== '') map.label = unescapeSpec(flags.label);
   if (flags.meta !== undefined && flags.meta !== '') map.meta = parseMetaSpec(flags.meta);
 
   return Object.keys(map).length === 0 ? undefined : map;

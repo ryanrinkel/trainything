@@ -8,12 +8,13 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { runWizard, type WizardIO } from '../../src/cli/wizard.js';
+import { describeScan, runWizard, type WizardIO } from '../../src/cli/wizard.js';
+import type { FolderScan } from '../../src/infra/materialize.js';
 
 const PAIRS = path.join(fileURLToPath(new URL('../..', import.meta.url)), 'test/fixtures/from/pairs.json');
 
 /** Answers are consumed in order; Enter is ''. */
-function scripted(answers: string[], records: unknown[] = []) {
+function scripted(answers: string[], records: unknown[] = [], scan: FolderScan = { counts: {}, total: 0, sidecar: false }) {
   const asked: string[] = [];
   const said: string[] = [];
   let next = 0;
@@ -29,6 +30,9 @@ function scripted(answers: string[], records: unknown[] = []) {
     },
     async readRecords() {
       return records;
+    },
+    async scanFolder() {
+      return scan;
     },
   };
   return { io, asked, said };
@@ -48,6 +52,51 @@ const COMMON = [
 ];
 
 describe('runWizard', () => {
+  const HERE_ASKED = COMMON.slice(0, -1);
+  const CLIPS: FolderScan = { counts: { video: 6 }, total: 6, sidecar: true };
+
+  it('offers the folder it was started in, and Enter takes it', async () => {
+    const { io, asked, said } = scripted(
+      ['Jarvis emotion clips', '', 'Does this match your expectations?', '', 'on-reject', '', '', '', '', '', ''],
+      [],
+      CLIPS,
+    );
+
+    const result = await runWizard(io);
+
+    expect(said).toEqual(['This folder has 6 videos and an items.jsonl.']);
+    expect(asked).toEqual([...HERE_ASKED, 'Use them? [Y/n]', 'Open the review page when done? [Y/n]']);
+    expect(result.add).toEqual({ paths: ['.'] });
+    expect(result.config.prompt).toBe('Does this match your expectations?');
+  });
+
+  it('falls back to asking where the data is when the folder is declined', async () => {
+    const { io, asked } = scripted(
+      ['T', '', '', '', '', '', '', '', '', 'n', 'manifest', './lines.jsonl', ''],
+      [],
+      { counts: { file: 2 }, total: 2, sidecar: false },
+    );
+
+    const result = await runWizard(io);
+
+    expect(asked).toEqual([
+      ...HERE_ASKED,
+      'Use them? [Y/n]',
+      'Where is the data? [folder/manifest/file/skip]',
+      'Path to the JSONL:',
+      'Open the review page when done? [Y/n]',
+    ]);
+    expect(result.add).toEqual({ manifest: './lines.jsonl' });
+  });
+
+  it('says nothing about an empty folder and asks where the data is', async () => {
+    const { io, asked, said } = scripted(['T', '', '', '', '', '', '', '', '', '', '']);
+    const result = await runWizard(io);
+    expect(said).toEqual([]);
+    expect(asked).toEqual([...COMMON, 'Open the review page when done? [Y/n]']);
+    expect(result.add).toBeNull();
+  });
+
   it('takes Enter for every default and a folder of files', async () => {
     const { io, asked } = scripted([
       'Batch 07 sprites', // title
@@ -207,5 +256,20 @@ describe('runWizard', () => {
     expect(said).toContain('  this one is needed');
     expect(result.config.title).toBe('Finally a title');
     expect(result.add).toBeNull();
+  });
+});
+
+describe('describeScan', () => {
+  it('reads like a sentence', () => {
+    expect(describeScan({ counts: { image: 1 }, total: 1, sidecar: false })).toBe('This folder has 1 image.');
+    expect(describeScan({ counts: { video: 6 }, total: 6, sidecar: true })).toBe(
+      'This folder has 6 videos and an items.jsonl.',
+    );
+    expect(describeScan({ counts: { image: 3, text: 1 }, total: 4, sidecar: false })).toBe(
+      'This folder has 3 images and 1 text file.',
+    );
+    expect(describeScan({ counts: { image: 40, audio: 2, file: 1 }, total: 43, sidecar: false })).toBe(
+      'This folder has 40 images, 2 audio clips and 1 other file.',
+    );
   });
 });

@@ -16,10 +16,12 @@ import path from 'node:path';
 import type {
   AddCardsRequest,
   FieldMap,
+  ItemKind,
   ItemMap,
   QueueConfigInput,
   SortSpec,
 } from '../core/model.js';
+import type { FolderScan } from '../infra/materialize.js';
 
 // ---------------------------------------------------------------------------
 // The seam
@@ -31,6 +33,8 @@ export interface WizardIO {
   say(line: string): void;
   /** Read a .json / .jsonl / .csv file into records (the real one is `parseRecords`). */
   readRecords(file: string): Promise<unknown[]>;
+  /** What `add` would pick up from a folder, so the wizard can offer the one it was started in. */
+  scanFolder(dir: string): Promise<FolderScan>;
 }
 
 export interface WizardResult {
@@ -62,6 +66,7 @@ const Q_IDENTITY = 'Ask reviewers for a name and email? [Y/n]';
 const Q_ORDER = 'Keep cards in file order? [y/N]';
 const Q_MIN_REVIEWS = 'How many people should see each card before it counts as done? [no minimum]';
 const Q_TARGET = 'Thank each reviewer after how many cards? [no target]';
+const Q_HERE = 'Use them? [Y/n]';
 const Q_SOURCE = 'Where is the data? [folder/manifest/file/skip]';
 const Q_FOLDER = 'Path:';
 const Q_MANIFEST = 'Path to the JSONL:';
@@ -78,6 +83,27 @@ const TEXT_GUESSES = ['text', 'line', 'content', 'messages'] as const;
 const REF_GUESSES = ['id', 'ref', 'index'] as const;
 /** Sort keys that are card fields rather than metadata. */
 const CARD_SORT_KEYS = ['ref', 'text', 'prompt'] as const;
+
+/** How a scan reads back: "6 videos and an items.jsonl", "3 images, 1 text file". */
+const KIND_NOUNS: Record<ItemKind, [one: string, many: string]> = {
+  image: ['image', 'images'],
+  video: ['video', 'videos'],
+  audio: ['audio clip', 'audio clips'],
+  text: ['text file', 'text files'],
+  file: ['other file', 'other files'],
+};
+const KIND_ORDER: ItemKind[] = ['image', 'video', 'audio', 'text', 'file'];
+
+export function describeScan(scan: FolderScan): string {
+  const parts = KIND_ORDER.flatMap((kind) => {
+    const n = scan.counts[kind] ?? 0;
+    if (n === 0) return [];
+    const [one, many] = KIND_NOUNS[kind];
+    return [`${n} ${n === 1 ? one : many}`];
+  });
+  const list = parts.length <= 2 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+  return `This folder has ${list}${scan.sidecar ? ' and an items.jsonl' : ''}.`;
+}
 
 // ---------------------------------------------------------------------------
 // Answer readers
@@ -251,6 +277,7 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
     ask: async (question, opts) => (await rawIo.ask(question, opts)).trim(),
     say: (line) => rawIo.say(line),
     readRecords: (file) => rawIo.readRecords(file),
+    scanFolder: (dir) => rawIo.scanFolder(dir),
   };
 
   const title = await askRequired(io, Q_TITLE);
@@ -274,11 +301,21 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   if (minReviews !== undefined) config.completion = { min_reviews_per_card: minReviews };
   if (target !== undefined) config.target = target;
 
-  const source = await askChoice(io, Q_SOURCE, ['folder', 'manifest', 'file', 'skip'] as const, 'skip');
+  // `trainything create` is usually run from inside the data (design §5.1:
+  // "the last batch is in ./out"), so offer that folder first and only fall
+  // back to asking where the data is when it is somewhere else.
   let add: AddCardsRequest | null = null;
-  if (source === 'folder') add = { paths: [await askRequired(io, Q_FOLDER)] };
-  else if (source === 'manifest') add = { manifest: await askRequired(io, Q_MANIFEST) };
-  else if (source === 'file') add = await askFileSource(io, mode);
+  const here = await io.scanFolder('.');
+  if (here.total > 0) {
+    io.say(describeScan(here));
+    if (await askYesNo(io, Q_HERE, true)) add = { paths: ['.'] };
+  }
+  if (add === null) {
+    const source = await askChoice(io, Q_SOURCE, ['folder', 'manifest', 'file', 'skip'] as const, 'skip');
+    if (source === 'folder') add = { paths: [await askRequired(io, Q_FOLDER)] };
+    else if (source === 'manifest') add = { manifest: await askRequired(io, Q_MANIFEST) };
+    else if (source === 'file') add = await askFileSource(io, mode);
+  }
 
   const openAfter = await askYesNo(io, Q_OPEN, true);
   return { config, add, openAfter };
@@ -333,6 +370,10 @@ export function terminalIO(): { io: WizardIO; close: () => void } {
       const { readFile } = await import('node:fs/promises');
       const abs = path.resolve(process.cwd(), file);
       return parseRecords(await readFile(abs, 'utf8'), abs);
+    },
+    async scanFolder(dir) {
+      const { scanFolder } = await import('../infra/materialize.js');
+      return scanFolder(path.resolve(process.cwd(), dir));
     },
   };
 
