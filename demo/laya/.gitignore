@@ -1,0 +1,8 @@
+# Everything the demo generates. The Peter Pan text belongs to holmes-bot, the
+# labels belong to whoever reviewed them, and the checkpoints are gigabytes —
+# none of it is TrainyThing's, so none of it is committed here.
+out/
+runs/
+.venv/
+__pycache__/
+uv.lock

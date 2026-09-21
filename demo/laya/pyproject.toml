@@ -1,0 +1,28 @@
+# The demo's own Python project, deliberately separate from the npm package.
+#
+# `uv run demo/laya/<script>.py` builds this environment on first use and never
+# touches the repo's node_modules, package.json or dist. Python is pinned to
+# 3.12 because torch wheels for 3.14 (what this machine runs) are not a thing
+# to assume.
+[project]
+name = "trainything-laya-demo"
+version = "0.1.0"
+description = "Peter Pan emotion demo: TrainyThing labels in, a fine-tuned Laya out. Not part of the TrainyThing package."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "laya>=0.3.5",
+  "torch>=2.4",
+  "transformers>=4.48",
+  "safetensors",
+  "huggingface_hub",
+  "numpy",
+]
+
+[project.optional-dependencies]
+# Only build_data.py --propose needs this, and only when it is asked to.
+propose = ["anthropic>=0.40"]
+# Only eval.py --chart needs this.
+chart = ["matplotlib>=3.8"]
+
+[tool.uv]
+package = false

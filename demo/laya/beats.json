@@ -1,0 +1,9 @@
+[
+  { "id": "joke",     "label": "A joke",     "hint": "he is being funny, or means it to land as funny" },
+  { "id": "taunt",    "label": "A taunt",    "hint": "aimed at someone, to needle them" },
+  { "id": "question", "label": "A question", "hint": "he is asking, not telling" },
+  { "id": "command",  "label": "A command",  "hint": "do this, come here, stop that" },
+  { "id": "promise",  "label": "A promise",  "hint": "he commits to something future" },
+  { "id": "farewell", "label": "A farewell", "hint": "a goodbye, or the start of one" },
+  { "id": "lie",      "label": "A lie",      "hint": "he says something he knows is not so" }
+]

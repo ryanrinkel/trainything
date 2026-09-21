@@ -1,0 +1,10 @@
+[
+  { "id": "neutral",  "label": "Neutral",  "hint": "matter-of-fact; the catch-all when nothing else fits" },
+  { "id": "happy",    "label": "Happy",    "hint": "playful, teasing, excited, delighted" },
+  { "id": "smug",     "label": "Smug",     "hint": "proud, confident, nonchalant, crowing" },
+  { "id": "angry",    "label": "Angry",    "hint": "defiant, irritated, threatening" },
+  { "id": "sad",      "label": "Sad",      "hint": "wistful, fatalistic, hurt" },
+  { "id": "worried",  "label": "Worried",  "hint": "urgent, alarmed, concerned" },
+  { "id": "curious",  "label": "Curious",  "hint": "confused, puzzled, inquisitive" },
+  { "id": "tender",   "label": "Tender",   "hint": "affectionate, encouraging, protective" }
+]
