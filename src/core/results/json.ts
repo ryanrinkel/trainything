@@ -170,6 +170,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
     trainything: '1',
     queue: {
       id: input.queue.id,
+      slug: input.queue.share_token,
       title: input.queue.title,
       mode: input.queue.mode,
       intro: input.queue.intro,

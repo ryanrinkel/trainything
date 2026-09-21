@@ -73,6 +73,7 @@ describe('buildResults', () => {
     expect(doc.trainything).toBe('1');
     expect(doc.queue).toEqual({
       id: 'q_batch07',
+      slug: null,
       title: 'Batch 07 sprites',
       mode: 'single',
       intro: 'Sprites from batch 07. Reject anything off-model.',

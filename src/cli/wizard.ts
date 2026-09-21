@@ -22,6 +22,7 @@ import type {
   SortSpec,
 } from '../core/model.js';
 import type { FolderScan } from '../infra/materialize.js';
+import { slugify } from '../core/slug.js';
 
 // ---------------------------------------------------------------------------
 // The seam
@@ -57,6 +58,8 @@ export class WizardAbort extends Error {
 // ---------------------------------------------------------------------------
 
 const Q_TITLE = 'Title for this queue:';
+/** Enter takes the suggestion — but by *omitting* `slug`, so the server can suffix it if the name is taken. */
+const qSlug = (suggested: string): string => `Name for the link [${suggested}]:`;
 const Q_MODE = 'Judge one thing at a time, or two side by side? [one/two]';
 const Q_PROMPT = 'The question to ask on every card (Enter for none):';
 const Q_INTRO =
@@ -281,6 +284,7 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   };
 
   const title = await askRequired(io, Q_TITLE);
+  const slug = await io.ask(qSlug(slugify(title)), { default: slugify(title) });
   const mode = (await askChoice(io, Q_MODE, ['one', 'two'] as const, 'one')) === 'two' ? 'pair' : 'single';
   const prompt = await io.ask(Q_PROMPT);
 
@@ -296,6 +300,7 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   const target = await askCount(io, Q_TARGET);
 
   const config: QueueConfigInput = { title, mode, feedback, identity, order };
+  if (slug !== '') config.slug = slug;
   if (prompt !== '') config.prompt = prompt;
   if (intro !== '') config.intro = intro;
   if (minReviews !== undefined) config.completion = { min_reviews_per_card: minReviews };

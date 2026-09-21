@@ -2,6 +2,7 @@
   "trainything": "1",
   "queue": {
     "id": "q_pairs",
+    "slug": null,
     "title": "Portrait pairs",
     "mode": "pair",
     "intro": null,

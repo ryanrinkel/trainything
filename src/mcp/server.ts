@@ -200,6 +200,14 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
           'When the queue counts as done: {min_reviews_per_card} and/or {deadline} as an ISO datetime.',
         ),
         public: z.boolean().optional().describe('true starts the tunnel now and returns share_url immediately.'),
+        slug: z
+          .string()
+          .optional()
+          .describe(
+            'Link name: the path of the review link (/r/jarvis-visualizer) and the handle every tool accepts as ' +
+              'queue_id. Default: derived from the title, suffixed if taken. Pass it when the user names one; ' +
+              '"random" gives an unguessable token instead.',
+          ),
         project: z
           .string()
           .optional()
@@ -214,6 +222,7 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
         };
         if (args.prompt !== undefined) input.prompt = args.prompt;
         if (args.target !== undefined) input.target = args.target;
+        if (args.slug !== undefined) input.slug = args.slug;
         if (args.intro !== undefined) input.intro = args.intro;
         if (args.mode !== undefined) input.mode = args.mode;
         if (args.feedback !== undefined) input.feedback = args.feedback;
@@ -227,6 +236,7 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
         // inherited the rest, and this is the cheapest way to be sure which.
         return ok({
           queue_id: res.queue_id,
+          slug: res.queue.share_token,
           local_url: res.local_url,
           share_url: res.share_url,
           queue: {
@@ -239,7 +249,7 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
             order: res.queue.order,
             completion: res.queue.completion,
           },
-          next: 'add cards with add_cards, then share_queue',
+          next: 'add cards with add_cards, then share_queue. Call the queue by its slug when talking to the user; every tool accepts it as queue_id.',
         });
       }),
   );
@@ -322,11 +332,17 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
     {
       title: 'Get the public review link',
       description: SHARE_QUEUE_DESCRIPTION,
-      inputSchema: { queue_id: z.string().min(1).describe('From create_queue.') },
+      inputSchema: {
+        queue_id: z.string().min(1).describe('From create_queue, or the queue slug.'),
+        slug: z
+          .string()
+          .optional()
+          .describe('Rename the link before sharing; the old path stops working. "random" for a token.'),
+      },
     },
     async (args) =>
       run(async (client) => {
-        const res = await client.share(args.queue_id);
+        const res = await client.share(args.queue_id, args.slug);
         return ok({
           share_url: res.share_url,
           changed: res.changed,

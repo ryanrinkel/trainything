@@ -2,6 +2,7 @@
   "trainything": "1",
   "queue": {
     "id": "q_batch07",
+    "slug": null,
     "title": "Batch 07 sprites",
     "mode": "single",
     "intro": "Sprites from batch 07. Reject anything off-model.",

@@ -38,8 +38,10 @@ function scripted(answers: string[], records: unknown[] = [], scan: FolderScan =
   return { io, asked, said };
 }
 
-const COMMON = [
+/** Every question up to and including "where is the data", for a title that suggests `link`. */
+const common = (link: string) => [
   'Title for this queue:',
+  `Name for the link [${link}]:`,
   'Judge one thing at a time, or two side by side? [one/two]',
   'The question to ask on every card (Enter for none):',
   'What counts as a yes? One or two sentences the reviewer will read (Enter to skip, or a path to a .md file):',
@@ -52,12 +54,12 @@ const COMMON = [
 ];
 
 describe('runWizard', () => {
-  const HERE_ASKED = COMMON.slice(0, -1);
+  const hereAsked = (link: string) => common(link).slice(0, -1);
   const CLIPS: FolderScan = { counts: { video: 6 }, total: 6, sidecar: true };
 
   it('offers the folder it was started in, and Enter takes it', async () => {
     const { io, asked, said } = scripted(
-      ['Jarvis emotion clips', '', 'Does this match your expectations?', '', 'on-reject', '', '', '', '', '', ''],
+      ['Jarvis emotion clips', '', '', 'Does this match your expectations?', '', 'on-reject', '', '', '', '', '', ''],
       [],
       CLIPS,
     );
@@ -65,14 +67,34 @@ describe('runWizard', () => {
     const result = await runWizard(io);
 
     expect(said).toEqual(['This folder has 6 videos and an items.jsonl.']);
-    expect(asked).toEqual([...HERE_ASKED, 'Use them? [Y/n]', 'Open the review page when done? [Y/n]']);
+    expect(asked).toEqual([
+      ...hereAsked('jarvis-emotion-clips'),
+      'Use them? [Y/n]',
+      'Open the review page when done? [Y/n]',
+    ]);
     expect(result.add).toEqual({ paths: ['.'] });
     expect(result.config.prompt).toBe('Does this match your expectations?');
+    // Enter on the link name sends no slug: the server derives it and can suffix a taken one.
+    expect(result.config).not.toHaveProperty('slug');
+  });
+
+  it('sends a typed link name, or "random" for a token', async () => {
+    const named = scripted(['Jarvis emotion clips', 'Jarvis Visualizer', '', '', '', '', '', '', '', '', '', '']);
+    expect((await runWizard(named.io)).config.slug).toBe('Jarvis Visualizer');
+
+    const random = scripted(['Jarvis emotion clips', 'random', '', '', '', '', '', '', '', '', '', '']);
+    expect((await runWizard(random.io)).config.slug).toBe('random');
+  });
+
+  it('suggests "queue" when the title is too short to name a link', async () => {
+    const { io, asked } = scripted(['Q1', '', '', '', '', '', '', '', '', '', '', '']);
+    await runWizard(io);
+    expect(asked[1]).toBe('Name for the link [queue]:');
   });
 
   it('falls back to asking where the data is when the folder is declined', async () => {
     const { io, asked } = scripted(
-      ['T', '', '', '', '', '', '', '', '', 'n', 'manifest', './lines.jsonl', ''],
+      ['T', '', '', '', '', '', '', '', '', '', 'n', 'manifest', './lines.jsonl', ''],
       [],
       { counts: { file: 2 }, total: 2, sidecar: false },
     );
@@ -80,7 +102,7 @@ describe('runWizard', () => {
     const result = await runWizard(io);
 
     expect(asked).toEqual([
-      ...HERE_ASKED,
+      ...hereAsked('queue'),
       'Use them? [Y/n]',
       'Where is the data? [folder/manifest/file/skip]',
       'Path to the JSONL:',
@@ -90,16 +112,17 @@ describe('runWizard', () => {
   });
 
   it('says nothing about an empty folder and asks where the data is', async () => {
-    const { io, asked, said } = scripted(['T', '', '', '', '', '', '', '', '', '', '']);
+    const { io, asked, said } = scripted(['T', '', '', '', '', '', '', '', '', '', '', '']);
     const result = await runWizard(io);
     expect(said).toEqual([]);
-    expect(asked).toEqual([...COMMON, 'Open the review page when done? [Y/n]']);
+    expect(asked).toEqual([...common('queue'), 'Open the review page when done? [Y/n]']);
     expect(result.add).toBeNull();
   });
 
   it('takes Enter for every default and a folder of files', async () => {
     const { io, asked } = scripted([
       'Batch 07 sprites', // title
+      '', // link name: the suggestion
       '', // one thing at a time
       '', // no question
       '', // no intro
@@ -115,7 +138,7 @@ describe('runWizard', () => {
 
     const result = await runWizard(io);
 
-    expect(asked).toEqual([...COMMON, 'Path:', 'Open the review page when done? [Y/n]']);
+    expect(asked).toEqual([...common('batch-07-sprites'), 'Path:', 'Open the review page when done? [Y/n]']);
     expect(result.config).toEqual({
       title: 'Batch 07 sprites',
       mode: 'single',
@@ -132,6 +155,7 @@ describe('runWizard', () => {
     const { io, asked, said } = scripted(
       [
         'Ellis dialogue candidates',
+        '', // link name
         'one',
         'Is this really Ellis speaking?',
         '', // no intro
@@ -158,7 +182,7 @@ describe('runWizard', () => {
       'Found 6 records. Fields in the first one: id, line, context, confidence, needs_review, chain_id, interlocutor',
     );
     expect(asked).toEqual([
-      ...COMMON,
+      ...common('ellis-dialogue-candidates'),
       'Path to the JSON, JSONL or CSV:',
       'Which field is the text to judge? [line]',
       'Which field is the id? [id]',
@@ -191,6 +215,7 @@ describe('runWizard', () => {
     const { io, asked } = scripted(
       [
         'A or B',
+        '', // link name
         'two',
         'Which reply is better?',
         '',
@@ -234,6 +259,7 @@ describe('runWizard', () => {
       '', // Enter on a required question
       '   ', // whitespace is not a title either
       'Finally a title',
+      '', // link name
       '',
       '',
       '',

@@ -2,9 +2,38 @@
  * Schema migrations, applied by index against `PRAGMA user_version`.
  *
  * Migration 001 is design §9 verbatim, expressed as SQLite DDL. Never edit a
- * migration that has shipped; append a new one.
+ * migration that has shipped; append a new one. A migration is a SQL string,
+ * or a function when it has to look at the rows (005).
  */
-export const MIGRATIONS: string[] = [
+import type { DatabaseSync } from 'node:sqlite';
+import { isValidSlug, slugify, withSuffix } from '../core/slug.js';
+
+export type Migration = string | ((db: DatabaseSync) => void);
+
+/**
+ * 005 — queues created before link names carry a random token. Name the ones
+ * whose link was never handed out (no public_url) after their title, the way
+ * `create` would today; a shared queue keeps its token, because that link is
+ * out in the world and only the owner should decide to break it.
+ */
+function nameUnsharedQueues(db: DatabaseSync): void {
+  const rows = db
+    .prepare('SELECT id, title, share_token, public_url FROM queues ORDER BY created_at, id')
+    .all() as { id: string; title: string; share_token: string | null; public_url: string | null }[];
+  const taken = new Set(rows.map((r) => r.share_token).filter((t): t is string => t !== null));
+  const rename = db.prepare('UPDATE queues SET share_token = ? WHERE id = ?');
+  for (const row of rows) {
+    if (row.public_url !== null) continue;
+    if (row.share_token !== null && isValidSlug(row.share_token)) continue;
+    const base = slugify(row.title);
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = withSuffix(base, n);
+    taken.add(slug);
+    rename.run(slug, row.id);
+  }
+}
+
+export const MIGRATIONS: Migration[] = [
   // 001 — design §9
   `
   CREATE TABLE queues (
@@ -93,4 +122,6 @@ export const MIGRATIONS: string[] = [
   // 004 — per-card label: the one piece of card metadata the reviewer is
   // meant to read (dogfood 2026-09-15: an emotion clip needs its emotion).
   `ALTER TABLE cards ADD COLUMN label TEXT;`,
+  // 005 — link names for queues that predate them (2026-09-20).
+  nameUnsharedQueues,
 ];

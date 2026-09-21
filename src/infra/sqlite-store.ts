@@ -155,10 +155,11 @@ export class SqliteStore implements Store {
   private migrate(): void {
     const row = this.db.prepare('PRAGMA user_version').get() as Row | undefined;
     let version = row ? num(row['user_version']) : 0;
-    for (const sql of MIGRATIONS.slice(version)) {
+    for (const migration of MIGRATIONS.slice(version)) {
       this.db.exec('BEGIN');
       try {
-        this.db.exec(sql);
+        if (typeof migration === 'string') this.db.exec(migration);
+        else migration(this.db);
         version += 1;
         // user_version does not accept bound parameters.
         this.db.exec(`PRAGMA user_version = ${version}`);

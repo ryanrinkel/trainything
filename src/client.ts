@@ -216,8 +216,10 @@ export class OwnerClient {
     return this.json('POST', `/api/queues/${encodeURIComponent(id)}/cards`, { json: req });
   }
 
-  share(id: string): Promise<ShareResponse> {
-    return this.json('POST', `/api/queues/${encodeURIComponent(id)}/share`, { json: {} });
+  share(id: string, slug?: string): Promise<ShareResponse> {
+    return this.json('POST', `/api/queues/${encodeURIComponent(id)}/share`, {
+      json: slug === undefined ? {} : { slug },
+    });
   }
 
   close(id: string): Promise<{ closed_at: string }> {

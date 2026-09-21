@@ -79,6 +79,7 @@ describe('createApp', () => {
     expect(await listed.json()).toEqual([
       {
         queue_id: 'q_test1',
+        slug: null,
         title: 'Batch 07',
         project: 'sprites',
         status: 'open',

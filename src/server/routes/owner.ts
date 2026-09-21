@@ -14,6 +14,7 @@ import { completionState } from '../../core/completion.js';
 import { contestedCount } from '../../core/consensus.js';
 import { newId, newShareToken } from '../../core/ids.js';
 import { DEFAULT_MIME } from '../../core/ingest/paths.js';
+import { chooseShareToken } from '../../core/slug.js';
 import {
   AddCardsRequestSchema,
   QueueConfigSchema,
@@ -29,6 +30,7 @@ import {
   type QueueStatusResponse,
   type ResultFormat,
   type ShareResponse,
+  ShareRequestSchema,
 } from '../../core/model.js';
 import { buildResults, renderResults } from '../../core/results/index.js';
 import { ingestRequest } from '../../infra/materialize.js';
@@ -107,11 +109,15 @@ export function ownerRoutes(deps: AppDeps): Hono {
   const r = new Hono();
   const now = deps.now ?? ((): Date => new Date());
 
-  const mustQueue = async (id: string): Promise<Queue> => {
-    const q = await deps.store.getQueue(id);
-    if (q === undefined) throw new NotFoundError('queue', id);
+  // Every route takes the id or the link name: `trainything status jarvis-visualizer`.
+  const mustQueue = async (idOrSlug: string): Promise<Queue> => {
+    const q = (await deps.store.getQueue(idOrSlug)) ?? (await deps.store.getQueueByShareToken(idOrSlug));
+    if (q === undefined) throw new NotFoundError('queue', idOrSlug);
     return q;
   };
+
+  const tokenTaken = async (token: string): Promise<boolean> =>
+    (await deps.store.getQueueByShareToken(token)) !== undefined;
 
   const localReviewUrl = (q: Queue): string => `${deps.localUrl}/r/${q.share_token}`;
 
@@ -129,6 +135,13 @@ export function ownerRoutes(deps: AppDeps): Hono {
 
     // Always issue a share token: the reviewer link works over localhost long
     // before anyone asks for a tunnel, and `share` then has nothing to mint.
+    // By default it is the title as a slug, so the link reads as a name.
+    const share_token = await chooseShareToken({
+      slug: config.slug,
+      title: config.title,
+      taken: tokenTaken,
+      mint: newShareToken,
+    });
     const queue = await deps.store.createQueue({
       id: newId('q'),
       owner_id: 'local',
@@ -142,7 +155,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       completion: config.completion,
       prompt: config.prompt ?? null,
       target: config.target ?? null,
-      share_token: newShareToken(),
+      share_token,
       created_at,
     });
 
@@ -171,6 +184,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       const counts = await deps.store.countsForQueue(q.id);
       entries.push({
         queue_id: q.id,
+        slug: q.share_token,
         title: q.title,
         project: q.project,
         status: q.status,
@@ -317,9 +331,24 @@ export function ownerRoutes(deps: AppDeps): Hono {
   // --- sharing and lifecycle ----------------------------------------------
 
   r.post('/queues/:id/share', async (c) => {
-    const q = await mustQueue(c.req.param('id'));
+    let q = await mustQueue(c.req.param('id'));
+    const request = ShareRequestSchema.parse(await readJson(c));
     if (deps.tunnel === null) {
       return c.json({ error: 'no tunnel provider configured' }, 501);
+    }
+
+    // Renaming the link: the old path stops resolving, so `changed` says so.
+    if (request.slug !== undefined) {
+      const token = await chooseShareToken({
+        slug: request.slug,
+        title: q.title,
+        taken: async (t) => t !== q.share_token && (await tokenTaken(t)),
+        mint: newShareToken,
+      });
+      if (token !== q.share_token) {
+        await deps.store.setShareToken(q.id, token);
+        q = { ...q, share_token: token };
+      }
     }
 
     await deps.tunnel.start(deps.localUrl);

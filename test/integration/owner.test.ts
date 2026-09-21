@@ -131,6 +131,42 @@ describe('owner routes', () => {
     });
   });
 
+  it('names the link after the title, and suffixes a second queue with the same title', async () => {
+    const first = await createQueue();
+    expect(first.queue.share_token).toBe('batch-07-sprites');
+    expect(first.local_url).toBe(`${LOCAL_URL}/r/batch-07-sprites`);
+
+    const second = await createQueue();
+    expect(second.queue.share_token).toBe('batch-07-sprites-2');
+
+    const third = await createQueue({ title: 'Q1' });
+    expect(third.queue.share_token).toBe('queue');
+  });
+
+  it('takes an explicit slug, refuses a taken one with 409, and mints a token for "random"', async () => {
+    const named = await createQueue({ slug: 'Jarvis Visualizer' });
+    expect(named.queue.share_token).toBe('jarvis-visualizer');
+
+    const clash = await post('/api/queues', { title: 'Other', slug: 'jarvis-visualizer' });
+    expect(clash.status).toBe(409);
+    expect(((await clash.json()) as { error: string }).error).toBe('link name already taken: jarvis-visualizer');
+
+    const bad = await post('/api/queues', { title: 'Other', slug: 'ab' });
+    expect(bad.status).toBe(400);
+
+    const random = await createQueue({ slug: 'random' });
+    expect(random.queue.share_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  });
+
+  it('resolves every owner route by slug as well as by id', async () => {
+    const created = await createQueue({ slug: 'jarvis-visualizer' });
+    const byId = (await (await req(`/api/queues/${created.queue_id}`)).json()) as { queue: Queue };
+    const bySlug = (await (await req('/api/queues/jarvis-visualizer')).json()) as { queue: Queue };
+    expect(bySlug.queue.id).toBe(byId.queue.id);
+    expect((await req('/api/queues/jarvis-visualizer/status')).status).toBe(200);
+    expect((await req('/api/queues/no-such-name/status')).status).toBe(404);
+  });
+
   it('honours an explicit config', async () => {
     const body = await createQueue({
       intro: 'Reject anything off-model.',
@@ -360,6 +396,30 @@ describe('owner routes', () => {
     const status = (await (await req(`/api/queues/${created.queue_id}/status`)).json()) as QueueStatusResponse;
     expect(status.share_url).toBe(third.share_url);
     expect((await store.getQueue(created.queue_id))?.public_url).toBe(third.share_url);
+  });
+
+  it('renames the link on share, killing the old path', async () => {
+    const created = await createQueue({ slug: 'jarvis-visualizer' });
+    expect((await app.request('/api/r/jarvis-visualizer')).status).toBe(200);
+
+    const renamed = (await (await post(`/api/queues/${created.queue_id}/share`, { slug: 'emotion-clips' })).json()) as ShareResponse;
+    expect(renamed).toEqual({ share_url: 'https://fake.trycloudflare.com/r/emotion-clips', changed: false });
+    expect((await app.request('/api/r/emotion-clips')).status).toBe(200);
+    expect((await app.request('/api/r/jarvis-visualizer')).status).toBe(404);
+    // the new name is the handle from here on
+    expect((await req('/api/queues/emotion-clips/status')).status).toBe(200);
+
+    // a second rename reports the earlier public link as dead
+    const again = (await (await post(`/api/queues/emotion-clips/share`, { slug: 'clips-v2' })).json()) as ShareResponse;
+    expect(again).toEqual({ share_url: 'https://fake.trycloudflare.com/r/clips-v2', changed: true });
+
+    // sharing under the current name is a no-op rename
+    const same = (await (await post(`/api/queues/clips-v2/share`, { slug: 'clips-v2' })).json()) as ShareResponse;
+    expect(same.changed).toBe(false);
+
+    // and a name another queue holds is refused
+    await createQueue({ slug: 'taken-name' });
+    expect((await post(`/api/queues/clips-v2/share`, { slug: 'taken-name' })).status).toBe(409);
   });
 
   it('reports changed after a daemon restart (new app, same store, new tunnel url)', async () => {

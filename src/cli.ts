@@ -175,6 +175,10 @@ const create = defineCommand({
     order: { type: 'string', description: 'coverage | fixed' },
     'min-reviews': { type: 'string', description: 'Reviews required per card before the queue is done' },
     target: { type: 'string', description: 'Soft per-reviewer goal: thank the reviewer after this many cards' },
+    slug: {
+      type: 'string',
+      description: 'Link name, used in the URL and as the queue handle (default: from the title; "random" for a token)',
+    },
     deadline: { type: 'string', description: 'ISO datetime after which the queue is done' },
     public: { type: 'boolean', description: 'Start a tunnel and return a public link', default: false },
     project: { type: 'string', description: 'Project tag (default: the current directory name)' },
@@ -209,6 +213,7 @@ const create = defineCommand({
         ...(intro !== undefined ? { intro } : {}),
         ...(args.prompt ? { prompt: args.prompt } : {}),
         ...(args.target ? { target: parseCount(args.target, '--target') } : {}),
+        ...(args.slug ? { slug: args.slug } : {}),
         ...(args.mode ? { mode: args.mode as 'single' | 'pair' } : {}),
         ...(args.feedback ? { feedback: args.feedback as 'off' | 'optional' | 'on_reject' | 'required' } : {}),
         ...(args.identity ? { identity: args.identity as 'name_email' | 'anonymous' } : {}),
@@ -222,7 +227,8 @@ const create = defineCommand({
         out(JSON.stringify(res, null, 2));
         return;
       }
-      out(res.queue_id);
+      // The slug is the queue's name from here on; the id is plumbing (--json has it).
+      out(res.queue.share_token ?? res.queue_id);
       if (res.queue.prompt !== null) out(`prompt: ${res.queue.prompt}`);
       out(`local: ${res.local_url}`);
       if (res.share_url !== null) out(`share: ${res.share_url}`);
@@ -269,11 +275,12 @@ async function createInteractively(args: ServerArgs & { project?: string | undef
       out(`added ${added.added} · total ${added.total}`);
     }
 
-    out(res.queue_id);
+    const name = res.queue.share_token ?? res.queue_id;
+    out(name);
     out(`local: ${res.local_url}`);
     if (res.share_url !== null) out(`share: ${res.share_url}`);
     if (result.openAfter) openInBrowser(res.local_url);
-    else out(`open: trainything open ${res.queue_id}`);
+    else out(`open: trainything open ${name}`);
   });
 }
 
@@ -285,7 +292,7 @@ const add = defineCommand({
   meta: { name: 'add', description: 'Add cards from paths, a manifest, a records file, or stdin' },
   args: {
     ...serverArgs,
-    queue: { type: 'positional', description: 'Queue id' },
+    queue: { type: 'positional', description: 'Queue id or link name' },
     paths: { type: 'positional', required: false, description: 'Files, folders or globs to add' },
     manifest: { type: 'string', description: 'Path to a JSONL manifest' },
     stdin: { type: 'boolean', description: 'Read a JSONL manifest from stdin', default: false },
@@ -360,12 +367,16 @@ const add = defineCommand({
 
 const share = defineCommand({
   meta: { name: 'share', description: 'Start a tunnel and print the public review link' },
-  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', description: 'Queue id or link name' },
+    slug: { type: 'string', description: 'Rename the link (the old one stops working); "random" for a token' },
+  },
   async run({ args }) {
     await guard(async () => {
       const queueId = required(args.queue, 'queue id');
       const client = await connect(clientOptions(args));
-      const res = await client.share(queueId);
+      const res = await client.share(queueId, args.slug || undefined);
       if (res.changed) warn('warning: the public link changed; the previous one no longer works');
       out(res.share_url);
     });
@@ -376,7 +387,7 @@ const status = defineCommand({
   meta: { name: 'status', description: 'Show queue progress' },
   args: {
     ...serverArgs,
-    queue: { type: 'positional', description: 'Queue id' },
+    queue: { type: 'positional', description: 'Queue id or link name' },
     watch: { type: 'boolean', description: 'Poll every 2 s until the queue is done', default: false },
   },
   async run({ args }) {
@@ -406,7 +417,7 @@ const wait = defineCommand({
   meta: { name: 'wait', description: 'Block until the queue is done (exit 3 on timeout)' },
   args: {
     ...serverArgs,
-    queue: { type: 'positional', description: 'Queue id' },
+    queue: { type: 'positional', description: 'Queue id or link name' },
     timeout: { type: 'string', description: 'Give up after this long (30s, 10m, 2h)', default: '2h' },
   },
   async run({ args }) {
@@ -444,7 +455,7 @@ const results = defineCommand({
   meta: { name: 'results', description: 'Print or write the results document' },
   args: {
     ...serverArgs,
-    queue: { type: 'positional', description: 'Queue id' },
+    queue: { type: 'positional', description: 'Queue id or link name' },
     format: { type: 'string', description: `One of ${RESULT_FORMATS.join(', ')}`, default: 'json' },
     out: { type: 'string', description: 'Write to this file (blobs are copied alongside)' },
     'include-contested': { type: 'boolean', description: 'preferences: keep contested pairs', default: false },
@@ -471,7 +482,7 @@ const results = defineCommand({
 
 const close = defineCommand({
   meta: { name: 'close', description: 'Close a queue' },
-  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id or link name' } },
   async run({ args }) {
     await guard(async () => {
       const queueId = required(args.queue, 'queue id');
@@ -500,7 +511,7 @@ const list = defineCommand({
       }
 
       const rows = queues.map((q) => [
-        q.queue_id,
+        q.slug ?? q.queue_id,
         q.progress.done ? 'done' : q.status,
         `${q.progress.judged}/${q.progress.cards}`,
         String(q.progress.reviewers),
@@ -530,7 +541,7 @@ function openInBrowser(url: string): void {
 
 const open = defineCommand({
   meta: { name: 'open', description: 'Open the local review URL in a browser' },
-  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id' } },
+  args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id or link name' } },
   async run({ args }) {
     await guard(async () => {
       const queueId = required(args.queue, 'queue id');

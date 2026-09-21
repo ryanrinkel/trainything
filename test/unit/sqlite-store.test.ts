@@ -379,6 +379,43 @@ describe('SqliteStore migrations', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it('005 names never-shared queues after their titles and leaves shared ones alone', async () => {
+    const file = path.join(dir, 'v4.db');
+    const old = new DatabaseSync(file);
+    for (const [i, m] of MIGRATIONS.slice(0, 4).entries()) {
+      if (typeof m !== 'string') throw new Error('the first four migrations are SQL');
+      old.exec(m);
+      old.exec(`PRAGMA user_version = ${i + 1}`);
+    }
+    const insert = old.prepare(
+      `INSERT INTO queues
+         (id, owner_id, project, title, intro, mode, feedback, identity, order_mode,
+          completion_json, status, share_token, public_url, created_at, closed_at)
+       VALUES (?, 'local', 'p', ?, NULL, 'single', 'optional', 'name_email', 'coverage',
+               '{}', 'open', ?, ?, ?, NULL)`,
+    );
+    insert.run('q_a', 'Jarvis Visualizer', 'An31enfhl-tJU-9I5GHYug', null, '2026-09-15T00:00:00.000Z');
+    insert.run('q_b', 'Jarvis Visualizer', 'P8DBFhDIlbq-msiCvnuvhg', null, '2026-09-16T00:00:00.000Z');
+    insert.run('q_c', 'Holmes: attribution pass', 'tmaFhll11_Sp1uHnahnohw', 'https://x.trycloudflare.com/r/tmaFhll11_Sp1uHnahnohw', '2026-09-10T00:00:00.000Z');
+    insert.run('q_d', 'Already named', 'already-named', null, '2026-09-18T00:00:00.000Z');
+    old.close();
+
+    const store = new SqliteStore(file);
+    try {
+      const tokens = Object.fromEntries(
+        await Promise.all(['q_a', 'q_b', 'q_c', 'q_d'].map(async (id) => [id, (await store.getQueue(id))?.share_token])),
+      );
+      expect(tokens).toEqual({
+        q_a: 'jarvis-visualizer',
+        q_b: 'jarvis-visualizer-2',
+        q_c: 'tmaFhll11_Sp1uHnahnohw',
+        q_d: 'already-named',
+      });
+    } finally {
+      store.close();
+    }
+  });
+
   it('migrates a v2 database to v3 without losing rows', async () => {
     const file = path.join(dir, 'v2.db');
 
@@ -386,6 +423,7 @@ describe('SqliteStore migrations', () => {
     // user_version = 2, and one queue row written by the old column list.
     const old = new DatabaseSync(file);
     for (const [i, sql] of MIGRATIONS.slice(0, 2).entries()) {
+      if (typeof sql !== 'string') throw new Error('the first two migrations are SQL');
       old.exec(sql);
       old.exec(`PRAGMA user_version = ${i + 1}`);
     }
@@ -408,7 +446,8 @@ describe('SqliteStore migrations', () => {
       const q = await store.getQueue('q_v2');
       expect(q).toBeDefined();
       expect(q?.title).toBe('Batch 07');
-      expect(q?.share_token).toBe('tok_v2');
+      // 005 named the never-shared queue after its title.
+      expect(q?.share_token).toBe('batch-07');
       // The new columns exist and read as null on a pre-existing row.
       expect(q?.prompt).toBeNull();
       expect(q?.target).toBeNull();

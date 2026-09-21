@@ -9,7 +9,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import { ZodError } from 'zod';
-import { DuplicateJudgmentError, NotFoundError, ValidationError } from '../core/model.js';
+import { ConflictError, DuplicateJudgmentError, NotFoundError, ValidationError } from '../core/model.js';
 import type { AppDeps } from './deps.js';
 import { ownerRoutes } from './routes/owner.js';
 import { reviewerRoutes } from './routes/reviewer.js';
@@ -71,7 +71,9 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: err.message }, 400);
     }
     if (err instanceof NotFoundError) return c.json({ error: err.message }, 404);
-    if (err instanceof DuplicateJudgmentError) return c.json({ error: err.message }, 409);
+    if (err instanceof DuplicateJudgmentError || err instanceof ConflictError) {
+      return c.json({ error: err.message }, 409);
+    }
     process.stderr.write(`${err.stack ?? String(err)}\n`);
     return c.json({ error: 'internal error' }, 500);
   });

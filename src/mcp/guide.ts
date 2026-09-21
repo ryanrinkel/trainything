@@ -97,8 +97,7 @@ made, a human judges it one thing at a time in a browser, and you read back verd
   level) and long form (an \`items\` array) both work; a relative \`src\` resolves against the file:
 
   \`\`\`jsonl
-  {"ref":"s042","kind":"image","src":"./out/s042.png","prompt":"Hair correct?"}
-  {"ref":"happy","kind":"video","src":"./clips/happy.mp4","label":"happy"}
+  {"ref":"s042","kind":"image","src":"./out/s042.png","prompt":"Hair correct?","label":"variant 3"}
   {"ref":"l0311","kind":"text","text":"\\"You always say that,\\" Ellis muttered."}
   {"ref":"p07","prompt":"Which is better?","items":[{"kind":"image","src":"./a.png","ref":"a"},{"kind":"image","src":"./b.png","ref":"b"}]}
   \`\`\`
@@ -115,6 +114,7 @@ moving or regenerating the originals mid-review is safe.
 |---|---|---|---|
 | \`title\` | string | required | always — the reviewer sees it |
 | \`prompt\` | string | none | you can name the question every card asks — nearly always |
+| \`slug\` | letters, digits, dashes | from the title | the user names the link (\`/r/jarvis-visualizer\`); it doubles as the queue handle. \`random\` for an unguessable token — a slug is guessable, and only the random tunnel hostname hides it |
 | \`intro\` | markdown | none | almost always: it is where "what counts as good" goes |
 | \`mode\` | \`single\`, \`pair\` | \`single\` | \`pair\` for A/B ("which of these two is better") |
 | \`feedback\` | \`off\`, \`optional\`, \`on_reject\`, \`required\` | \`optional\` | \`on_reject\` when you need to know **why** something is bad |

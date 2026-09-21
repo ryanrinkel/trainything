@@ -72,9 +72,18 @@ export const QueueConfigSchema = z
     prompt: z.string().trim().min(1).optional(),
     /** Soft per-reviewer goal: after this many judgments the reviewer is thanked and may continue. Never makes the queue done. */
     target: z.number().int().positive().optional(),
+    /**
+     * Link name: the path of the review link and the queue's handle (`/r/jarvis-visualizer`).
+     * Omitted: derived from the title, suffixed until free. `random`: an unguessable token.
+     */
+    slug: z.string().trim().min(1).optional(),
   })
   .strict();
 export type QueueConfigInput = z.input<typeof QueueConfigSchema>;
+
+/** Body of `POST /queues/:id/share`. A `slug` renames the link; the old one stops working. */
+export const ShareRequestSchema = z.object({ slug: z.string().trim().min(1).optional() }).strict();
+export type ShareRequest = z.infer<typeof ShareRequestSchema>;
 export type QueueConfig = z.output<typeof QueueConfigSchema>;
 
 // ---------------------------------------------------------------------------
@@ -354,6 +363,8 @@ export interface QueueStatusResponse {
 
 export interface QueueListEntry {
   queue_id: string;
+  /** the link name — what `/r/<slug>` and every CLI command accept */
+  slug: string | null;
   title: string;
   project: string;
   status: QueueStatus;
@@ -524,6 +535,8 @@ export interface ResultsDocument {
   trainything: '1';
   queue: {
     id: string;
+    /** the link name; null only for queues older than slugs */
+    slug: string | null;
     title: string;
     mode: Mode;
     intro: string | null;
@@ -599,5 +612,13 @@ export class ValidationError extends Error {
   constructor(message: string, public details?: unknown) {
     super(message);
     this.name = 'ValidationError';
+  }
+}
+
+/** A name the owner chose is already in use (409). */
+export class ConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ConflictError';
   }
 }
