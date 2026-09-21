@@ -5,7 +5,7 @@
  * flags that were actually given (an empty map means "use the defaults").
  */
 import { describe, expect, it } from 'vitest';
-import { buildFieldMap, parseCount, parseMetaSpec, parseSortSpec, unescapeSpec } from '../../src/cli/args.js';
+import { buildFieldMap, parseCount, parseInlineOptions, parseMetaSpec, parseMode, parseOptionsJson, parseSortSpec, unescapeSpec } from '../../src/cli/args.js';
 
 describe('parseSortSpec', () => {
   it('reads a bare key as ascending', () => {
@@ -111,5 +111,93 @@ describe('buildFieldMap', () => {
     expect(() => buildFieldMap({ a: '.answer_a' })).toThrow(/both sides/);
     expect(() => buildFieldMap({ a: '.a', b: '.b', text: '.line' })).toThrow(/not both/);
     expect(() => buildFieldMap({ kind: 'sprite' })).toThrow(/invalid --kind/);
+  });
+});
+
+describe('buildFieldMap — label', () => {
+  // `--label` was declared, documented and parsed, but cli.ts never passed it
+  // through, so it silently did nothing (fixed 2026-09-21). It is the seam the
+  // propose-then-verify pattern runs on — the model's pick goes on the card —
+  // so it is pinned here as well as in the map builder.
+  it('carries a label spec into the map', () => {
+    expect(buildFieldMap({ label: '.pick' })).toEqual({ label: '.pick' });
+    expect(buildFieldMap({ text: '.line', label: '{emotion} ({confidence})' })).toEqual({
+      text: '.line',
+      label: '{emotion} ({confidence})',
+    });
+  });
+
+  it('ignores a blank one, as it does every other spec', () => {
+    expect(buildFieldMap({ label: '' })).toBeUndefined();
+  });
+});
+
+describe('parseMode', () => {
+  it('takes every mode by name', () => {
+    for (const mode of ['single', 'pair', 'choose', 'select', 'match'] as const) {
+      expect(parseMode(mode)).toBe(mode);
+    }
+  });
+
+  it('names what was allowed', () => {
+    expect(() => parseMode('rank')).toThrow(/invalid --mode: rank \(want one of single, pair, choose, select, match\)/);
+  });
+});
+
+describe('parseInlineOptions', () => {
+  it('takes id:Label pairs', () => {
+    expect(parseInlineOptions('happy:Happy,angry:Angry')).toEqual([
+      { id: 'happy', label: 'Happy' },
+      { id: 'angry', label: 'Angry' },
+    ]);
+  });
+
+  it('takes a bare word as both id and label', () => {
+    expect(parseInlineOptions('yes, no, maybe')).toEqual([
+      { id: 'yes', label: 'yes' },
+      { id: 'no', label: 'no' },
+      { id: 'maybe', label: 'maybe' },
+    ]);
+  });
+
+  it('splits on the first colon only, so a label may hold punctuation', () => {
+    expect(parseInlineOptions('smug:Smug: pleased with himself,happy:Happy')[0]).toEqual({
+      id: 'smug',
+      label: 'Smug: pleased with himself',
+    });
+  });
+
+  it('slugifies a bare multi-word answer into an id', () => {
+    expect(parseInlineOptions('Very sure,Not sure')[0]).toEqual({ id: 'very-sure', label: 'Very sure' });
+  });
+
+  it('needs at least two, and refuses the reserved id', () => {
+    expect(() => parseInlineOptions('happy')).toThrow(/names 1 option\(s\); at least 2 are needed/);
+    expect(() => parseInlineOptions('skip:Skip,happy:Happy')).toThrow(/"skip" is reserved/);
+  });
+
+  it('refuses an id the schema will not take', () => {
+    expect(() => parseInlineOptions('Happy Face:Happy,sad:Sad')).toThrow(/invalid --options/);
+  });
+});
+
+describe('parseOptionsJson', () => {
+  it('takes a JSON array, hints and all', () => {
+    const text = '[{"id":"happy","label":"Happy","hint":"playful"},{"id":"sad","label":"Sad"}]';
+    expect(parseOptionsJson(text, 'emotions.json')).toEqual([
+      { id: 'happy', label: 'Happy', hint: 'playful' },
+      { id: 'sad', label: 'Sad' },
+    ]);
+  });
+
+  it('also takes {"options": [...]}, which is what a person writes by hand', () => {
+    const text = '{"options":[{"id":"a","label":"A"},{"id":"b","label":"B"}]}';
+    expect(parseOptionsJson(text, 'o.json')).toHaveLength(2);
+  });
+
+  it('names the file when it cannot be read', () => {
+    expect(() => parseOptionsJson('not json', 'emotions.json')).toThrow(/invalid --options file emotions.json/);
+    expect(() => parseOptionsJson('{"a":1}', 'emotions.json')).toThrow(/expected a JSON array/);
+    expect(() => parseOptionsJson('[{"id":"a","label":"A"}]', 'emotions.json')).toThrow(/invalid --options file/);
   });
 });

@@ -42,7 +42,7 @@ function scripted(answers: string[], records: unknown[] = [], scan: FolderScan =
 const common = (link: string) => [
   'Title for this queue:',
   `Name for the link [${link}]:`,
-  'Judge one thing at a time, or two side by side? [one/two]',
+  'What does the reviewer do? [yes-no/a-or-b/pick-one/pick-any/match]',
   'The question to ask on every card (Enter for none):',
   'What counts as a yes? One or two sentences the reviewer will read (Enter to skip, or a path to a .md file):',
   'Ask reviewers why? [never/optional/on-reject/always]',
@@ -156,7 +156,7 @@ describe('runWizard', () => {
       [
         'Ellis dialogue candidates',
         '', // link name
-        'one',
+        'yes-no',
         'Is this really Ellis speaking?',
         '', // no intro
         'on-reject',
@@ -216,7 +216,7 @@ describe('runWizard', () => {
       [
         'A or B',
         '', // link name
-        'two',
+        'a-or-b',
         'Which reply is better?',
         '',
         '',

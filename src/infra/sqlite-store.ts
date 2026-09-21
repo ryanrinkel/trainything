@@ -21,12 +21,14 @@ import {
   type NewJudgment,
   type NewQueue,
   type NewReviewer,
+  type Option,
   type Order,
   type Queue,
   type QueueCounts,
   type QueueStatus,
   type QueueUpdate,
   type Reviewer,
+  type Side,
   type Verdict,
 } from '../core/model.js';
 import type { Store } from '../core/store.js';
@@ -68,6 +70,42 @@ function json(v: unknown): Record<string, unknown> {
   const parsed: unknown = JSON.parse(str(v));
   return typeof parsed === 'object' && parsed !== null ? { ...(parsed as Record<string, unknown>) } : {};
 }
+/** `options_json` -> Option[]; null / a non-array / unparsable text -> null. */
+function options(v: unknown): Option[] | null {
+  if (v === null || v === undefined) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(str(v));
+  } catch {
+    return null;
+  }
+  return Array.isArray(parsed) ? (parsed as Option[]) : null;
+}
+
+/**
+ * The verdict column stays TEXT (plan-modes §2.3). A single-string verdict is
+ * stored raw — so every row written before today reads back unchanged, and
+ * `WHERE verdict = 'accept'` still works — and an array verdict is stored as
+ * JSON. A stored value that starts with `[` is therefore the array case; if it
+ * somehow will not parse, it reads back as the string it is rather than
+ * throwing on a row the owner can still see.
+ */
+function verdict(v: unknown): Verdict {
+  const raw = str(v);
+  if (!raw.startsWith('[')) return raw;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Verdict) : raw;
+  } catch {
+    return raw;
+  }
+}
+
+/** The inverse of `verdict`: a string as itself, anything else as JSON. */
+export function storedVerdict(v: Verdict): string {
+  return typeof v === 'string' ? v : JSON.stringify(v);
+}
+
 function completion(v: unknown): Completion {
   const parsed = json(v);
   const out: Completion = {};
@@ -88,6 +126,7 @@ function toQueue(r: Row): Queue {
     identity: str(r['identity']) as Identity,
     order: str(r['order_mode']) as Order,
     completion: completion(r['completion_json']),
+    options: options(r['options_json']),
     prompt: strOrNull(r['prompt']),
     target: numOrNull(r['target']),
     status: str(r['status']) as QueueStatus,
@@ -105,6 +144,7 @@ function toItem(r: Row): Item {
     position: num(r['position']),
     kind: str(r['kind']) as ItemKind,
     ref: str(r['ref']),
+    side: strOrNull(r['side']) as Side | null,
     meta: json(r['meta_json']),
     blob_sha: strOrNull(r['blob_sha']),
     text: strOrNull(r['text']),
@@ -133,7 +173,7 @@ function toJudgment(r: Row): Judgment {
     id: str(r['id']),
     card_id: str(r['card_id']),
     reviewer_id: str(r['reviewer_id']),
-    verdict: str(r['verdict']) as Verdict,
+    verdict: verdict(r['verdict']),
     note: strOrNull(r['note']),
     ms: numOrNull(r['ms']),
     created_at: str(r['created_at']),
@@ -191,9 +231,9 @@ export class SqliteStore implements Store {
       .prepare(
         `INSERT INTO queues
            (id, owner_id, project, title, intro, mode, feedback, identity,
-            order_mode, completion_json, prompt, target, status, share_token,
-            created_at, closed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
+            order_mode, completion_json, options_json, prompt, target, status,
+            share_token, created_at, closed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
       )
       .run(
         q.id,
@@ -206,6 +246,7 @@ export class SqliteStore implements Store {
         q.identity,
         q.order,
         JSON.stringify(q.completion ?? {}),
+        q.options === null ? null : JSON.stringify(q.options),
         q.prompt,
         q.target,
         q.share_token,
@@ -276,6 +317,7 @@ export class SqliteStore implements Store {
     if (update.identity !== undefined) put('identity', update.identity);
     if (update.target !== undefined) put('target', update.target);
     if (update.completion !== undefined) put('completion_json', JSON.stringify(update.completion));
+    if (update.options !== undefined) put('options_json', update.options === null ? null : JSON.stringify(update.options));
     if (update.mode !== undefined) put('mode', update.mode);
     if (update.order !== undefined) put('order_mode', update.order);
     if (sets.length === 0) return existing;
@@ -308,12 +350,13 @@ export class SqliteStore implements Store {
     if (!exists) throw new NotFoundError('queue', queueId);
 
     const insertCard = this.db.prepare(
-      `INSERT INTO cards (id, queue_id, position, ref, prompt, label, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cards (id, queue_id, position, ref, prompt, label, options_json, meta_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     const insertItem = this.db.prepare(
       `INSERT INTO items
-         (id, card_id, position, kind, ref, meta_json, blob_sha, text, mime, width, height, duration_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, card_id, position, kind, ref, side, meta_json, blob_sha, text, mime, width, height, duration_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
 
     this.tx(() => {
@@ -329,6 +372,7 @@ export class SqliteStore implements Store {
           card.ref,
           card.prompt,
           card.label,
+          card.options === null ? null : JSON.stringify(card.options),
           JSON.stringify(card.meta ?? {}),
         );
         card.items.forEach((item, j) => {
@@ -338,6 +382,7 @@ export class SqliteStore implements Store {
             j,
             item.kind,
             item.ref,
+            item.side,
             JSON.stringify(item.meta ?? {}),
             item.blob_sha,
             item.text,
@@ -378,6 +423,7 @@ export class SqliteStore implements Store {
         ref: str(r['ref']),
         prompt: strOrNull(r['prompt']),
         label: strOrNull(r['label']),
+        options: options(r['options_json']),
         meta: json(r['meta_json']),
         items: items.get(id) ?? [],
       };
@@ -491,7 +537,7 @@ export class SqliteStore implements Store {
           `INSERT INTO judgments (id, card_id, reviewer_id, verdict, note, ms, created_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
         )
-        .run(j.id, j.card_id, j.reviewer_id, j.verdict, j.note, j.ms, j.created_at);
+        .run(j.id, j.card_id, j.reviewer_id, storedVerdict(j.verdict), j.note, j.ms, j.created_at);
     } catch (err) {
       if (isUniqueViolation(err)) throw new DuplicateJudgmentError(j.card_id, j.reviewer_id);
       throw err;

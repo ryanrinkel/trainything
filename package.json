@@ -22,7 +22,8 @@
     "test": "vitest run",
     "test:e2e": "bash test/e2e/sprite-walkthrough.sh",
     "test:watch": "vitest",
-    "start": "node dist/cli.js serve"
+    "start": "node dist/cli.js serve",
+    "test:e2e:modes": "bash test/e2e/modes-walkthrough.sh"
   },
   "dependencies": {
     "@hono/node-server": "2.1.1",

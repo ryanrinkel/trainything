@@ -423,6 +423,11 @@ function mapItem(
   return item;
 }
 
+/**
+ * How many item specs `map.items` must carry. `match` has no fixed number and
+ * no way to say which side a spec is for, so records-to-match is out of scope:
+ * a match card comes from a manifest, where sides are explicit (plan-modes §2.7).
+ */
 function expectedItemMaps(mode: Mode): number {
   return mode === 'pair' ? 2 : 1;
 }
@@ -511,6 +516,12 @@ export function mapRecords(
 ): { cards: CardInput[]; warnings: string[] } {
   const mode = opts?.mode ?? 'single';
   const explicit = map !== undefined && Object.keys(map).length > 0;
+
+  if (mode === 'match') {
+    throw new ValidationError(
+      'match cards cannot be built from records: give a JSONL manifest whose items carry side: "left" / "right"',
+    );
+  }
 
   if (explicit && map?.items !== undefined) {
     const want = expectedItemMaps(mode);

@@ -9,8 +9,12 @@
  */
 import type { ResultsCard } from '../../core/model.js';
 
-/** By the card's consensus, plus the cards nobody has judged yet. */
-export type VerdictFilter = 'all' | 'accept' | 'reject' | 'a' | 'b' | 'contested' | 'unjudged';
+/**
+ * By the card's consensus, plus the cards nobody has judged yet. In choose and
+ * select the value is an option id, which is why this is a string and not a
+ * union: the list of what one can filter by is the queue's own vocabulary.
+ */
+export type VerdictFilter = 'all' | 'contested' | 'unjudged' | string;
 
 export type SortKey = 'recent' | 'disagreement';
 
@@ -47,8 +51,14 @@ function matchesVerdict(card: ResultsCard, verdict: VerdictFilter): boolean {
       return card.judgments.length === 0;
     case 'contested':
       return card.summary.contested;
-    default:
-      return card.summary.consensus === verdict;
+    default: {
+      const consensus = card.summary.consensus;
+      // select and match: the card matches when the id is in the agreed set.
+      if (Array.isArray(consensus)) {
+        return consensus.some((entry) => (Array.isArray(entry) ? entry[1] === verdict : entry === verdict));
+      }
+      return consensus === verdict;
+    }
   }
 }
 

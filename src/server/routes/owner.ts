@@ -26,10 +26,15 @@ import {
   RESULT_FORMATS,
   ValidationError,
   NotFoundError,
+  assertUniqueOptionIds,
+  usesOptions,
   type AddCardsResponse,
   type CardWithItems,
   type CreateQueueResponse,
   type Item,
+  type Mode,
+  type NewCard,
+  type Option,
   type PatchQueueResponse,
   type Queue,
   type QueueListEntry,
@@ -134,6 +139,32 @@ async function exists(file: string): Promise<boolean> {
   }
 }
 
+/**
+ * The answer list is meaningless outside choose and select, and ambiguous with
+ * duplicate ids — both are the caller's mistake, said at the door (plan-modes §2.1).
+ */
+function checkOptions(options: Option[] | undefined, mode: Mode): void {
+  if (options === undefined) return;
+  if (!usesOptions(mode)) {
+    throw new ValidationError(`options apply to choose and select mode only, not ${mode}`);
+  }
+  assertUniqueOptionIds(options);
+}
+
+/**
+ * A choose or select card has to have something to choose from: its own list,
+ * or the queue's. Checked after ingest so the message can name the card.
+ */
+function checkCardsHaveOptions(cards: NewCard[], queue: Pick<Queue, 'mode' | 'options'>): void {
+  if (!usesOptions(queue.mode) || queue.options !== null) return;
+  const orphan = cards.find((card) => card.options === null);
+  if (orphan === undefined) return;
+  throw new ValidationError(
+    `card ${orphan.ref}: this ${queue.mode} queue has no options, so every card needs its own ` +
+      `(set the queue's with PATCH, or give the card an options list)`,
+  );
+}
+
 export function ownerRoutes(deps: AppDeps): Hono {
   const r = new Hono();
   const now = deps.now ?? ((): Date => new Date());
@@ -160,6 +191,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
 
   r.post('/queues', async (c) => {
     const config = QueueConfigSchema.parse(await readJson(c));
+    checkOptions(config.options, config.mode);
     const created_at = now().toISOString();
 
     // Always issue a share token: the reviewer link works over localhost long
@@ -182,6 +214,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       identity: config.identity,
       order: config.order,
       completion: config.completion,
+      options: config.options ?? null,
       prompt: config.prompt ?? null,
       target: config.target ?? null,
       share_token,
@@ -403,6 +436,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       serverCwd: process.cwd(),
     });
 
+    checkCardsHaveOptions(cards, q);
     await deps.store.addCards(q.id, cards);
 
     const body: AddCardsResponse = {
@@ -490,6 +524,25 @@ export function ownerRoutes(deps: AppDeps): Hono {
       );
     }
 
+    // Options are checked against the mode the queue will have, so switching an
+    // empty queue to choose and giving it a list is one call.
+    checkOptions(patch.options, patch.mode ?? found.mode);
+
+    // A label or a hint may be reworded at any time, and the list may grow —
+    // neither changes what a stored verdict means. Dropping an id, or renaming
+    // one (which is a drop plus an add), would, so it locks with mode and order.
+    if (patch.options !== undefined && counts.cards > 0 && found.options !== null) {
+      const kept = new Set(patch.options.map((o) => o.id));
+      const removed = found.options.filter((o) => !kept.has(o.id)).map((o) => o.id);
+      if (removed.length > 0) {
+        throw new ConflictError(
+          `queue ${found.share_token ?? found.id} has cards; option ${removed.length === 1 ? 'id' : 'ids'} ` +
+            `${removed.join(', ')} cannot be removed or renamed — judgments already refer to ${removed.length === 1 ? 'it' : 'them'}. ` +
+            `Labels and hints can be edited, and new options can be appended.`,
+        );
+      }
+    }
+
     // Renaming the link follows `share --slug` exactly, including the 409 on a
     // name another queue holds and the old path going dead (design §8).
     let link_changed = false;
@@ -522,6 +575,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
     if (patch.completion !== undefined) update.completion = patch.completion;
     if (patch.mode !== undefined) update.mode = patch.mode;
     if (patch.order !== undefined) update.order = patch.order;
+    if (patch.options !== undefined) update.options = patch.options;
 
     // An empty patch is a 200 no-op that re-reads the row — which is also how
     // the renamed link gets back out of the store.

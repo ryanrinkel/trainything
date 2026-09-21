@@ -660,6 +660,221 @@ img.pixelated {
   font-size: 16px;
 }
 
+/* ------------------------------------------- chips: choose and select (§3) */
+
+/* A wrapping row in the queue's order. More than four options stack in
+   portrait, where a wrapped row turns into a ragged block. */
+.chips {
+  width: 100%;
+  max-width: 40rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+@media (orientation: portrait) {
+  .chips-many {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    max-width: 24rem;
+  }
+}
+
+.chip {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chip-on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.chip-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.chip-key {
+  flex: 0 0 auto;
+  min-width: 1.1em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-label {
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.chip-check {
+  flex: 0 0 auto;
+  width: 1em;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.chip-hint {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.btn-wide {
+  flex: 1 1 0;
+}
+
+.btn-done {
+  flex: 1 1 0;
+  min-height: 60px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------- match board (§3) */
+
+/* Portrait puts the items to place above their targets; landscape sets the
+   two columns side by side. Six per side is the ingest ceiling, so neither
+   column ever needs to scroll on its own. */
+.match {
+  width: 100%;
+  max-width: 44rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (orientation: landscape) and (min-width: 560px) {
+  .match {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.match-col {
+  min-width: 0;
+}
+
+.match-col-title {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.match-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.match-item {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.match-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.match-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.match-item-armed {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.match-item-placed {
+  border-color: var(--accent);
+}
+
+.match-badges {
+  position: absolute;
+  top: -8px;
+  inset-inline-end: 6px;
+  display: flex;
+  gap: 3px;
+}
+
+.match-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Six lines is enough to recognise a line of dialogue; a tap opens the rest. */
+.match-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.match-text-open {
+  display: block;
+  overflow: visible;
+}
+
+.match-item .image-stage img {
+  max-height: 22vh;
+}
+
 /* ----------------------------------------------------------- sheet, done */
 
 .sheet-backdrop {

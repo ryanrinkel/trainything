@@ -24,6 +24,15 @@ export interface PreviewValues {
   target: string;
 }
 
+/** One line saying what the gesture is; the reviewer's landing screen says the same. */
+const HOW_TO: Record<Mode, string> = {
+  single: 'Accept or reject each one. \u2190 \u2192 on a keyboard.',
+  pair: 'Pick A or B for each one. \u2190 \u2192 on a keyboard.',
+  choose: 'Pick one answer for each one. 1\u20139 on a keyboard.',
+  select: 'Pick any answers that apply, then Done. 1\u20139 to tick, Enter for Done.',
+  match: 'Pair each item on the left with one on the right, then Done.',
+};
+
 const FEEDBACK_PREVIEW: Record<Feedback, string> = {
   off: 'No note box.',
   optional: 'A note box they can use if they want to.',
@@ -37,10 +46,7 @@ export function Preview({ values }: { values: PreviewValues }) {
     [values.intro],
   );
 
-  const howTo =
-    values.mode === 'pair'
-      ? 'Pick A or B for each one. ← → on a keyboard.'
-      : 'Accept or reject each one. ← → on a keyboard.';
+  const howTo = HOW_TO[values.mode];
 
   const target = Number(values.target.trim());
   const targetLine =

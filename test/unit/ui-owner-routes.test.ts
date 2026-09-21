@@ -70,6 +70,7 @@ function queue(overrides: Partial<Queue> = {}): Queue {
     identity: 'name_email',
     order: 'coverage',
     completion: { min_reviews_per_card: 2 },
+    options: null,
     prompt: 'Is this usable?',
     target: 50,
     status: 'open',

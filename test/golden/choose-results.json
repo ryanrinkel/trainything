@@ -1,0 +1,341 @@
+{
+  "trainything": "1",
+  "queue": {
+    "id": "q_pan_emotion",
+    "slug": null,
+    "title": "What is Peter feeling?",
+    "mode": "choose",
+    "intro": null,
+    "feedback": "optional",
+    "identity": "name_email",
+    "order": "fixed",
+    "completion": {},
+    "options": [
+      {
+        "id": "neutral",
+        "label": "Neutral"
+      },
+      {
+        "id": "happy",
+        "label": "Happy",
+        "hint": "playful, teasing, delighted"
+      },
+      {
+        "id": "smug",
+        "label": "Smug",
+        "hint": "proud, nonchalant"
+      },
+      {
+        "id": "angry",
+        "label": "Angry"
+      }
+    ],
+    "prompt": "What is Peter feeling here?",
+    "target": null,
+    "status": "open",
+    "created_at": "2026-09-09T13:00:00.000Z",
+    "closed_at": null,
+    "project": "peter-pan"
+  },
+  "reviewers": [
+    {
+      "id": "rv_ryan",
+      "name": "Ryan",
+      "email": "ryan@example.com",
+      "judged": 4,
+      "first_at": "2026-09-09T13:00:00.000Z",
+      "last_at": "2026-09-09T13:03:00.000Z"
+    },
+    {
+      "id": "rv_ana",
+      "name": "Ana",
+      "email": "ana@example.com",
+      "judged": 4,
+      "first_at": "2026-09-09T13:06:00.000Z",
+      "last_at": "2026-09-09T13:08:30.000Z"
+    },
+    {
+      "id": "rv_bo",
+      "name": "Bo",
+      "email": "bo@example.com",
+      "judged": 2,
+      "first_at": "2026-09-09T13:10:00.000Z",
+      "last_at": "2026-09-09T13:11:00.000Z"
+    }
+  ],
+  "cards": [
+    {
+      "id": "c_l01",
+      "ref": "l01",
+      "prompt": null,
+      "label": null,
+      "options": null,
+      "meta": {
+        "narrative_order": 1
+      },
+      "items": [
+        {
+          "id": "i_l01",
+          "kind": "text",
+          "ref": "l01",
+          "side": null,
+          "src": null,
+          "text": "\"Second to the right, and straight on till morning.\"",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "happy",
+          "note": null,
+          "ms": 1200,
+          "at": "2026-09-09T13:00:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "happy",
+          "note": "reads as delight",
+          "ms": 1360,
+          "at": "2026-09-09T13:06:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "happy",
+          "note": null,
+          "ms": 1520,
+          "at": "2026-09-09T13:10:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "counts": {
+          "happy": 3
+        },
+        "n": 3,
+        "consensus": "happy",
+        "agreement": 1,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_l02",
+      "ref": "l02",
+      "prompt": null,
+      "label": null,
+      "options": null,
+      "meta": {
+        "narrative_order": 2
+      },
+      "items": [
+        {
+          "id": "i_l02",
+          "kind": "text",
+          "ref": "l02",
+          "side": null,
+          "src": null,
+          "text": "\"I'm youth, I'm joy, I'm a little bird that has broken out of the egg.\"",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "smug",
+          "note": "pure swagger",
+          "ms": 1240,
+          "at": "2026-09-09T13:01:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "smug",
+          "note": null,
+          "ms": 1400,
+          "at": "2026-09-09T13:07:00.000Z"
+        },
+        {
+          "reviewer": "rv_bo",
+          "verdict": "angry",
+          "note": null,
+          "ms": 1560,
+          "at": "2026-09-09T13:11:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "counts": {
+          "smug": 2,
+          "angry": 1
+        },
+        "n": 3,
+        "consensus": "smug",
+        "agreement": 0.667,
+        "contested": false
+      }
+    },
+    {
+      "id": "c_l03",
+      "ref": "l03",
+      "prompt": null,
+      "label": null,
+      "options": [
+        {
+          "id": "neutral",
+          "label": "Neutral"
+        },
+        {
+          "id": "happy",
+          "label": "Happy",
+          "hint": "playful, teasing, delighted"
+        },
+        {
+          "id": "smug",
+          "label": "Smug",
+          "hint": "proud, nonchalant"
+        },
+        {
+          "id": "angry",
+          "label": "Angry"
+        },
+        {
+          "id": "worried",
+          "label": "Worried"
+        }
+      ],
+      "meta": {
+        "narrative_order": 3
+      },
+      "items": [
+        {
+          "id": "i_l03",
+          "kind": "text",
+          "ref": "l03",
+          "side": null,
+          "src": null,
+          "text": "\"To die will be an awfully big adventure.\"",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "happy",
+          "note": null,
+          "ms": 1280,
+          "at": "2026-09-09T13:02:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "angry",
+          "note": "defiant, not happy",
+          "ms": 1440,
+          "at": "2026-09-09T13:08:00.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 0,
+        "a": 0,
+        "b": 0,
+        "counts": {
+          "happy": 1,
+          "angry": 1
+        },
+        "n": 2,
+        "consensus": "contested",
+        "agreement": 0.5,
+        "contested": true
+      }
+    },
+    {
+      "id": "c_l04",
+      "ref": "l04",
+      "prompt": null,
+      "label": null,
+      "options": null,
+      "meta": {
+        "narrative_order": 4
+      },
+      "items": [
+        {
+          "id": "i_l04",
+          "kind": "text",
+          "ref": "l04",
+          "side": null,
+          "src": null,
+          "text": "\"I forget them after I kill them.\"",
+          "mime": null,
+          "width": null,
+          "height": null,
+          "duration_ms": null,
+          "meta": {}
+        }
+      ],
+      "judgments": [
+        {
+          "reviewer": "rv_ryan",
+          "verdict": "skip",
+          "note": null,
+          "ms": 1320,
+          "at": "2026-09-09T13:03:00.000Z"
+        },
+        {
+          "reviewer": "rv_ana",
+          "verdict": "skip",
+          "note": null,
+          "ms": 1480,
+          "at": "2026-09-09T13:08:30.000Z"
+        }
+      ],
+      "summary": {
+        "accept": 0,
+        "reject": 0,
+        "skip": 2,
+        "a": 0,
+        "b": 0,
+        "counts": {},
+        "n": 0,
+        "consensus": null,
+        "agreement": 0,
+        "contested": false
+      }
+    }
+  ],
+  "summary": {
+    "cards": 4,
+    "judged": 4,
+    "reviewers": 3,
+    "accept": 0,
+    "reject": 0,
+    "skip": 1,
+    "a": 0,
+    "b": 0,
+    "counts": {
+      "happy": 1,
+      "smug": 1
+    },
+    "contested": 1,
+    "notes": 3
+  }
+}

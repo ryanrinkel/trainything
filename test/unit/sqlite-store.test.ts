@@ -23,6 +23,7 @@ function newQueue(over: Partial<NewQueue> = {}): NewQueue {
     identity: 'name_email',
     order: 'coverage',
     completion: {},
+    options: null,
     prompt: null,
     target: null,
     share_token: null,
@@ -38,12 +39,14 @@ function newCard(ref: string, over: Partial<NewCard> = {}): NewCard {
     ref,
     prompt: null,
     label: null,
+    options: null,
     meta: { batch: 7 },
     items: [
       {
         id: newId('i'),
         kind: 'image',
         ref,
+        side: null,
         meta: { src_kind: 'path' },
         blob_sha: 'a'.repeat(64),
         text: null,
@@ -366,6 +369,101 @@ describe('SqliteStore', () => {
   it('closes cleanly', async () => {
     await expect(store.close()).resolves.toBeUndefined();
   });
+
+  // --- the mode columns (plan-modes §2.2, §2.3) ----------------------------
+
+  it('round-trips the queue and card answer lists, and an item side', async () => {
+    const options = [
+      { id: 'happy', label: 'Happy', hint: 'playful' },
+      { id: 'angry', label: 'Angry' },
+    ];
+    const q = await store.createQueue(newQueue({ mode: 'choose', options }));
+    expect((await store.getQueue(q.id))?.options).toEqual(options);
+
+    const own = [
+      { id: 'worried', label: 'Worried' },
+      { id: 'tender', label: 'Tender' },
+    ];
+    await store.addCards(q.id, [
+      { ...newCard('l01'), options: own },
+      { ...newCard('l02'), options: null },
+      {
+        ...newCard('m01'),
+        items: [
+          { ...newCard('x').items[0]!, id: newId('i'), ref: 'left-1', side: 'left', kind: 'text', text: 'a line', blob_sha: null },
+          { ...newCard('x').items[0]!, id: newId('i'), ref: 'right-1', side: 'right', kind: 'text', text: 'Peter', blob_sha: null },
+        ],
+      },
+    ]);
+
+    const cards = await store.cardsForQueue(q.id);
+    expect(cards.map((c) => c.options)).toEqual([own, null, null]);
+    expect(cards[2]?.items.map((i) => [i.ref, i.side])).toEqual([
+      ['left-1', 'left'],
+      ['right-1', 'right'],
+    ]);
+  });
+
+  it('stores a string verdict raw and an array verdict as JSON, and reads both back', async () => {
+    const q = await store.createQueue(newQueue({ mode: 'select' }));
+    await store.addCards(q.id, [newCard('c1'), newCard('c2'), newCard('c3'), newCard('c4')]);
+    const cards = await store.cardsForQueue(q.id);
+    const rv = await store.upsertReviewer({
+      id: newId('rv'),
+      queue_id: q.id,
+      name: 'Ana',
+      email: 'ana@example.com',
+      email_hash: 'h_ana',
+      created_at: T0,
+    });
+
+    const verdicts: Verdict[] = ['happy', ['joke', 'taunt'], [], [['left-1', 'right-2']]];
+    await Promise.all(
+      cards.map((card, i) =>
+        store.insertJudgment({
+          id: newId('j'),
+          card_id: card.id,
+          reviewer_id: rv.id,
+          verdict: verdicts[i]!,
+          note: null,
+          ms: 100,
+          created_at: T0,
+        }),
+      ),
+    );
+
+    const back = await store.judgmentsForQueue(q.id);
+    const byCard = new Map(back.map((j) => [j.card_id, j.verdict]));
+    expect(cards.map((c) => byCard.get(c.id))).toEqual(verdicts);
+
+    // A string verdict is stored as itself, which is what keeps every row
+    // written before the new modes readable — and `WHERE verdict = 'happy'`
+    // working.
+    const raw = store.db.prepare('SELECT verdict FROM judgments ORDER BY id').all() as Array<{ verdict: string }>;
+    expect(raw.map((r) => r.verdict).sort()).toEqual(
+      ['happy', '["joke","taunt"]', '[]', '[["left-1","right-2"]]'].sort(),
+    );
+  });
+
+  it('reads a verdict written before the new modes back unchanged', async () => {
+    const q = await store.createQueue(newQueue());
+    await store.addCards(q.id, [newCard('c1')]);
+    const card = (await store.cardsForQueue(q.id))[0]!;
+    const rv = await store.upsertReviewer({
+      id: newId('rv'),
+      queue_id: q.id,
+      name: null,
+      email: null,
+      email_hash: 'h_anon',
+      created_at: T0,
+    });
+    // Exactly the row the old code wrote: TEXT, no JSON anywhere.
+    store.db
+      .prepare(`INSERT INTO judgments (id, card_id, reviewer_id, verdict, note, ms, created_at) VALUES (?, ?, ?, 'accept', NULL, 800, ?)`)
+      .run('j_old', card.id, rv.id, T0);
+    expect((await store.judgmentsForQueue(q.id))[0]?.verdict).toBe('accept');
+  });
+
 });
 
 describe('SqliteStore migrations', () => {
@@ -411,6 +509,76 @@ describe('SqliteStore migrations', () => {
         q_c: 'tmaFhll11_Sp1uHnahnohw',
         q_d: 'already-named',
       });
+    } finally {
+      store.close();
+    }
+  });
+
+  it('006 adds the mode columns and leaves every single/pair row exactly as it was', async () => {
+    const file = path.join(dir, 'v5.db');
+    const old = new DatabaseSync(file);
+    // Everything up to and including 005 — 005 is a function, so it runs against
+    // the rows the first four migrations' schema allows.
+    for (const [i, m] of MIGRATIONS.slice(0, 5).entries()) {
+      if (typeof m === 'string') old.exec(m);
+      else m(old);
+      old.exec(`PRAGMA user_version = ${i + 1}`);
+    }
+    old
+      .prepare(
+        `INSERT INTO queues
+           (id, owner_id, project, title, intro, mode, feedback, identity, order_mode,
+            completion_json, status, share_token, public_url, prompt, target, created_at, closed_at)
+         VALUES ('q_old', 'local', 'p', 'Batch 07', NULL, 'single', 'on_reject', 'name_email', 'coverage',
+                 '{}', 'open', 'batch-07', NULL, 'Hair correct?', 20, '2026-09-18T00:00:00.000Z', NULL)`,
+      )
+      .run();
+    old
+      .prepare(
+        `INSERT INTO cards (id, queue_id, position, ref, prompt, label, meta_json)
+         VALUES ('c_old', 'q_old', 0, 's001', NULL, 'variant 3', '{"batch":7}')`,
+      )
+      .run();
+    old
+      .prepare(
+        `INSERT INTO items (id, card_id, position, kind, ref, meta_json, blob_sha, text, mime, width, height, duration_ms)
+         VALUES ('i_old', 'c_old', 0, 'text', 's001', '{}', NULL, 'a line', 'text/plain', NULL, NULL, NULL)`,
+      )
+      .run();
+    old
+      .prepare(
+        `INSERT INTO reviewers (id, queue_id, name, email, email_hash, token_hash, created_at, last_seen_at)
+         VALUES ('rv_old', 'q_old', 'Ana', 'ana@example.com', 'h', NULL, '2026-09-18T00:00:00.000Z', '2026-09-18T00:00:00.000Z')`,
+      )
+      .run();
+    old
+      .prepare(
+        `INSERT INTO judgments (id, card_id, reviewer_id, verdict, note, ms, created_at)
+         VALUES ('j_old', 'c_old', 'rv_old', 'accept', 'looks right', 900, '2026-09-18T00:01:00.000Z')`,
+      )
+      .run();
+    old.close();
+
+    const store = new SqliteStore(file);
+    try {
+      const version = store.db.prepare('PRAGMA user_version').get() as { user_version: number | bigint };
+      expect(Number(version.user_version)).toBe(MIGRATIONS.length);
+
+      // Nothing moved: the new columns simply read back null.
+      const queue = await store.getQueue('q_old');
+      expect(queue).toMatchObject({ mode: 'single', prompt: 'Hair correct?', target: 20, options: null });
+      const card = await store.getCard('c_old');
+      expect(card).toMatchObject({ ref: 's001', label: 'variant 3', options: null, meta: { batch: 7 } });
+      expect(card?.items[0]).toMatchObject({ ref: 's001', side: null, text: 'a line' });
+      const judgments = await store.judgmentsForQueue('q_old');
+      expect(judgments).toHaveLength(1);
+      expect(judgments[0]?.verdict).toBe('accept');
+
+      // And the migrated database now takes a queue that uses them.
+      const fresh = await store.createQueue(
+        newQueue({ id: 'q_new', mode: 'choose', options: [{ id: 'happy', label: 'Happy' }, { id: 'sad', label: 'Sad' }] }),
+      );
+      expect(fresh.options).toEqual([{ id: 'happy', label: 'Happy' }, { id: 'sad', label: 'Sad' }]);
     } finally {
       store.close();
     }

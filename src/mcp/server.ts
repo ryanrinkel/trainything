@@ -27,6 +27,7 @@ import {
   SortSpecSchema,
   IDENTITIES,
   MODES,
+  OptionSchema,
   ORDERS,
   RESULT_FORMATS,
   type AddCardsRequest,
@@ -91,8 +92,12 @@ const CREATE_QUEUE_DESCRIPTION =
   'where the reviewer learns the standard, so write it even though it is optional. Defaults are single mode, ' +
   'optional notes, name+email identity, coverage order and no completion threshold; set `feedback: "on_reject"` ' +
   'when you need to know why something is bad, `completion.min_reviews_per_card: 2` when disagreement matters, ' +
-  '`order: "fixed"` when sequence matters, `identity: "anonymous"` when you do not need names, and `mode: "pair"` ' +
-  'for A/B comparisons. `target: 50` thanks each reviewer after that many cards (a soft goal; it never makes the ' +
+  '`order: "fixed"` when sequence matters and `identity: "anonymous"` when you do not need names. ' +
+  'CHOOSE THE MODE FROM THE SHAPE OF THE DATA YOU WANT BACK: "single" for a yes/no filter, "pair" for A/B ' +
+  'preference pairs, "choose" (plus `options`) for a class label — the mode that trains a classifier — ' +
+  '"select" (plus `options`) for tags where several can be true at once, and "match" to align a card\'s ' +
+  'left-hand items with its right-hand ones. A closed set of answers is always better than asking for a note ' +
+  'and normalising it afterwards. `target: 50` thanks each reviewer after that many cards (a soft goal; it never makes the ' +
   'queue done) — set it when the queue is long enough that a volunteer needs a finish line. `public: true` starts ' +
   'the tunnel now instead of making you call share_queue. Returns {queue_id, local_url, share_url, queue} — `queue` echoes ' +
   'the settings you asked for and the ones you inherited. The queue is empty until you call add_cards.';
@@ -114,6 +119,9 @@ const ADD_CARDS_DESCRIPTION =
   '`sort` (dot-paths into the produced card: "meta.confidence", "ref"), `limit` and `sample` work with EVERY ' +
   'source and are applied before anything is copied — ask how much of the data actually needs a human, sort by ' +
   'the tool\'s own confidence and cap: 200 well-chosen cards get reviewed, 4,000 do not. ' +
+  'In match mode a card comes from `manifest` or `cards`, never from `from`: each item needs side: "left" or ' +
+  '"right" (1-6 per side), which a flat record cannot express. In choose and select, `map.label` is how you put ' +
+  'a proposed answer on the card for a human to confirm. ' +
   'Set each `ref` to something you can map back to the source: ref is what every result format echoes back. ' +
   'Files are copied into TrainyThing\'s own store, so the originals can move afterwards. Returns ' +
   '{added, total, warnings} — read the warnings: they name oversized items, records a map skipped, and sidecar ' +
@@ -186,7 +194,26 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
           .string()
           .optional()
           .describe('Markdown shown once before reviewing: what the reviewer is looking at and what counts as good.'),
-        mode: z.enum(MODES).optional().describe('single (default): judge one thing. pair: choose A or B.'),
+        mode: z
+          .enum(MODES)
+          .optional()
+          .describe(
+            'What the reviewer does. single (default): yes or no about one thing. pair: pick A or B. ' +
+              'choose: pick one of `options`. select: pick any of `options`, or none. ' +
+              'match: pair the card\'s left-hand items with its right-hand ones.',
+          ),
+        options: z
+          .array(z.object(OptionSchema.shape))
+          .min(2)
+          .max(12)
+          .optional()
+          .describe(
+            'choose and select only, and required for them: what the reviewer may answer, as ' +
+              '[{id, label, hint?}]. `id` is what lands in every result format — keep it short and stable ' +
+              '("happy", "off_model") — and `label` is the word on the chip. Rejected in the other modes. ' +
+              'Once the queue has cards you may reword a label or append an option, but never remove or ' +
+              'rename an id: judgments already refer to it.',
+          ),
         feedback: z
           .enum(FEEDBACKS)
           .optional()
@@ -229,6 +256,7 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
         if (args.identity !== undefined) input.identity = args.identity;
         if (args.order !== undefined) input.order = args.order;
         if (args.completion !== undefined) input.completion = args.completion;
+        if (args.options !== undefined) input.options = args.options;
         if (args.public !== undefined) input.public = args.public;
 
         const res = await client.createQueue(input);
@@ -244,6 +272,7 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
             prompt: res.queue.prompt,
             target: res.queue.target,
             mode: res.queue.mode,
+            options: res.queue.options,
             feedback: res.queue.feedback,
             identity: res.queue.identity,
             order: res.queue.order,
@@ -293,7 +322,13 @@ export async function runMcpServer(opts?: { transport?: Transport }): Promise<vo
           .optional()
           .describe('Files, folders or globs. Absolute, or relative to this server\'s working directory.'),
         manifest: z.string().optional().describe('Path to a JSONL manifest, one card per line.'),
-        cards: z.array(CardInputSchema).optional().describe('Inline cards: short form or {ref, items: [...]}.'),
+        cards: z
+          .array(CardInputSchema)
+          .optional()
+          .describe(
+            'Inline cards: short form or {ref, items: [...]}. A choose/select card may carry its own ' +
+              '`options` to override the queue\'s; a match card\'s items each carry side: "left" | "right".',
+          ),
       },
     },
     async (args) =>

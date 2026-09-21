@@ -101,6 +101,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       id: item.id,
       kind: item.kind,
       ref: item.ref,
+      side: item.side,
       src: input.itemSrc(item),
       text: item.text,
       mime: item.mime,
@@ -123,6 +124,8 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       // default (`queue.prompt`) applied — resolving it here would erase that.
       prompt: card.prompt,
       label: card.label,
+      // The card's own list, echoed as stored: null means the queue's applied.
+      options: card.options,
       meta: card.meta,
       items,
       judgments: cardJudgments,
@@ -142,9 +145,13 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
   let b = 0;
   let skipOnly = 0;
   let contested = 0;
+  // choose and select: cards whose consensus named each option — the
+  // distribution the owner asked the question to get.
+  const counts: Record<string, number> = {};
   for (const card of resultsCards) {
     if (card.judgments.length > 0) judged++;
-    switch (card.summary.consensus) {
+    const consensus = card.summary.consensus;
+    switch (consensus) {
       case 'accept':
         accept++;
         break;
@@ -159,6 +166,13 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
         break;
       default:
         break;
+    }
+    if (mode === 'choose' && typeof consensus === 'string' && consensus !== 'contested') {
+      counts[consensus] = (counts[consensus] ?? 0) + 1;
+    } else if (mode === 'select' && Array.isArray(consensus)) {
+      for (const id of consensus) {
+        if (typeof id === 'string') counts[id] = (counts[id] ?? 0) + 1;
+      }
     }
     if (card.summary.contested) contested++;
     // Judged, but every judgment was a skip: no consensus is possible.
@@ -178,6 +192,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       identity: input.queue.identity,
       order: input.queue.order,
       completion: normaliseCompletion(input.queue.completion),
+      options: input.queue.options,
       prompt: input.queue.prompt,
       target: input.queue.target,
       status: input.queue.status,
@@ -196,6 +211,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
       skip: skipOnly,
       a,
       b,
+      counts,
       contested,
       notes,
     },

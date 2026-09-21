@@ -52,7 +52,7 @@ describe('INSTRUCTIONS', () => {
 
 describe('GUIDE', () => {
   it('stays short enough to read in one go', () => {
-    expect(GUIDE.split('\n').length).toBeLessThanOrEqual(150);
+    expect(GUIDE.split('\n').length).toBeLessThanOrEqual(210);
   });
 
   it('names every tool', () => {
@@ -71,6 +71,18 @@ describe('GUIDE', () => {
 
   it('names the fields a queue is built out of', () => {
     for (const word of FIELDS) expect(GUIDE, word).toContain(word);
+  });
+
+  it('names every mode and what each one yields', () => {
+    for (const mode of ['single', 'pair', 'choose', 'select', 'match']) expect(GUIDE, mode).toContain(`\`${mode}\``);
+    // The two things `choose` and `match` cannot be used without.
+    expect(GUIDE).toContain('options');
+    expect(GUIDE).toContain('side: "left" | "right"');
+  });
+
+  it('shows propose-then-verify, the pattern a second pass needs', () => {
+    expect(GUIDE).toContain('label: ".pick"');
+    expect(GUIDE).toContain('order: "asc"');
   });
 
   it('opens with the checklist and shows a worked mapping', () => {

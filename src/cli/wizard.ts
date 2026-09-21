@@ -13,11 +13,14 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { OptionSchema } from '../core/model.js';
 import type {
   AddCardsRequest,
   FieldMap,
   ItemKind,
   ItemMap,
+  Mode,
+  Option,
   QueueConfigInput,
   SortSpec,
 } from '../core/model.js';
@@ -60,7 +63,20 @@ export class WizardAbort extends Error {
 const Q_TITLE = 'Title for this queue:';
 /** Enter takes the suggestion — but by *omitting* `slug`, so the server can suffix it if the name is taken. */
 const qSlug = (suggested: string): string => `Name for the link [${suggested}]:`;
-const Q_MODE = 'Judge one thing at a time, or two side by side? [one/two]';
+/**
+ * The first real question, and the one everything else follows from: the
+ * gesture *is* the shape of the data (plan-modes §1.1). The choices are named
+ * for what the reviewer does, not for the mode's internal name.
+ */
+const Q_MODE = 'What does the reviewer do? [yes-no/a-or-b/pick-one/pick-any/match]';
+const MODE_BY_ANSWER: Record<string, Mode> = {
+  'yes-no': 'single',
+  'a-or-b': 'pair',
+  'pick-one': 'choose',
+  'pick-any': 'select',
+  match: 'match',
+};
+const qOption = (n: number): string => `Answer ${n}:`;
 const Q_PROMPT = 'The question to ask on every card (Enter for none):';
 const Q_INTRO =
   'What counts as a yes? One or two sentences the reviewer will read (Enter to skip, or a path to a .md file):';
@@ -80,6 +96,10 @@ const Q_META = 'Keep which fields as metadata? [all]';
 const Q_SORT = 'Sort by a field? [none]';
 const Q_LIMIT = 'Cap at how many cards? [all]';
 const Q_OPEN = 'Open the review page when done? [Y/n]';
+const MATCH_SOURCE_NOTE =
+  'Match cards need a JSONL manifest: one card per line, with an items array whose entries carry ' +
+  'side: "left" or side: "right" (1-6 each). Example line: ' +
+  '{"ref":"c1","items":[{"text":"Second to the right...","side":"left"},{"text":"Peter","side":"right"}]}';
 
 /** Fields the default map would read as the body / the ref, in the order it tries them. */
 const TEXT_GUESSES = ['text', 'line', 'content', 'messages'] as const;
@@ -198,7 +218,43 @@ function parseSortAnswer(answer: string): SortSpec | undefined {
   return { by: sortKeyFor(field), order };
 }
 
-async function askFileSource(io: WizardIO, mode: 'single' | 'pair'): Promise<AddCardsRequest> {
+/**
+ * The answer list for `pick-one` / `pick-any`, one per line as `id: Label`.
+ * A bare word is both id and label, which is what most people type.
+ */
+async function askOptions(io: WizardIO): Promise<Option[]> {
+  io.say('The answers the reviewer picks from, one per line as `id: Label` (or just a word). Enter on its own when done.');
+  const options: Option[] = [];
+  while (options.length < 12) {
+    const answer = await io.ask(qOption(options.length + 1));
+    if (answer === '') {
+      if (options.length >= 2) break;
+      io.say('  at least two answers');
+      continue;
+    }
+    const colon = answer.indexOf(':');
+    const id = (colon === -1 ? answer : answer.slice(0, colon))
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    const label = colon === -1 ? answer.trim() : answer.slice(colon + 1).trim();
+    const parsed = OptionSchema.safeParse({ id, label });
+    if (!parsed.success) {
+      io.say(`  ${parsed.error.issues[0]?.message ?? 'not a valid answer'} — try "happy: Happy"`);
+      continue;
+    }
+    if (options.some((option) => option.id === parsed.data.id)) {
+      io.say(`  "${parsed.data.id}" is already on the list`);
+      continue;
+    }
+    options.push(parsed.data);
+  }
+  return options;
+}
+
+async function askFileSource(io: WizardIO, mode: Mode): Promise<AddCardsRequest> {
   let file = '';
   let records: unknown[] = [];
   for (;;) {
@@ -285,7 +341,14 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
 
   const title = await askRequired(io, Q_TITLE);
   const slug = await io.ask(qSlug(slugify(title)), { default: slugify(title) });
-  const mode = (await askChoice(io, Q_MODE, ['one', 'two'] as const, 'one')) === 'two' ? 'pair' : 'single';
+  const answer = await askChoice(
+    io,
+    Q_MODE,
+    ['yes-no', 'a-or-b', 'pick-one', 'pick-any', 'match'] as const,
+    'yes-no',
+  );
+  const mode: Mode = MODE_BY_ANSWER[answer] ?? 'single';
+  const options = mode === 'choose' || mode === 'select' ? await askOptions(io) : null;
   const prompt = await io.ask(Q_PROMPT);
 
   const introAnswer = await io.ask(Q_INTRO);
@@ -300,6 +363,7 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   const target = await askCount(io, Q_TARGET);
 
   const config: QueueConfigInput = { title, mode, feedback, identity, order };
+  if (options !== null) config.options = options;
   if (slug !== '') config.slug = slug;
   if (prompt !== '') config.prompt = prompt;
   if (intro !== '') config.intro = intro;
@@ -310,16 +374,25 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   // "the last batch is in ./out"), so offer that folder first and only fall
   // back to asking where the data is when it is somewhere else.
   let add: AddCardsRequest | null = null;
-  const here = await io.scanFolder('.');
-  if (here.total > 0) {
-    io.say(describeScan(here));
-    if (await askYesNo(io, Q_HERE, true)) add = { paths: ['.'] };
-  }
-  if (add === null) {
-    const source = await askChoice(io, Q_SOURCE, ['folder', 'manifest', 'file', 'skip'] as const, 'skip');
-    if (source === 'folder') add = { paths: [await askRequired(io, Q_FOLDER)] };
-    else if (source === 'manifest') add = { manifest: await askRequired(io, Q_MANIFEST) };
-    else if (source === 'file') add = await askFileSource(io, mode);
+  // A match card cannot come from a folder or a flat record: only a manifest
+  // can say which items are on which side, so the wizard says so and asks for
+  // one rather than offering three sources that would all fail.
+  if (mode === 'match') {
+    io.say(MATCH_SOURCE_NOTE);
+    const manifest = await io.ask(Q_MANIFEST);
+    if (manifest !== '') add = { manifest };
+  } else {
+    const here = await io.scanFolder('.');
+    if (here.total > 0) {
+      io.say(describeScan(here));
+      if (await askYesNo(io, Q_HERE, true)) add = { paths: ['.'] };
+    }
+    if (add === null) {
+      const source = await askChoice(io, Q_SOURCE, ['folder', 'manifest', 'file', 'skip'] as const, 'skip');
+      if (source === 'folder') add = { paths: [await askRequired(io, Q_FOLDER)] };
+      else if (source === 'manifest') add = { manifest: await askRequired(io, Q_MANIFEST) };
+      else if (source === 'file') add = await askFileSource(io, mode);
+    }
   }
 
   const openAfter = await askYesNo(io, Q_OPEN, true);

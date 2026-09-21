@@ -22,6 +22,7 @@ import type {
   Mode,
   NewCard,
   NextResponse,
+  Option,
   Order,
   Queue,
   ReviewerQueueMeta,
@@ -53,6 +54,7 @@ interface SeedOptions {
   identity?: Identity;
   order?: Order;
   completion?: Completion;
+  options?: Option[] | null;
   /** queue-level default card prompt */
   prompt?: string | null;
   /** soft per-reviewer goal */
@@ -77,6 +79,7 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
     feedback: opts.feedback ?? 'optional',
     identity: opts.identity ?? 'name_email',
     order: opts.order ?? 'coverage',
+    options: opts.options ?? null,
     completion: opts.completion ?? {},
     prompt: opts.prompt ?? null,
     target: opts.target ?? null,
@@ -96,12 +99,14 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
       ref,
       prompt: 'Does the hair match the reference?',
       label: null,
+      options: null,
       meta: {},
       items: [
         {
           id: `i_${opts.id}_${ref}`,
           kind: 'image',
           ref: `${ref}.png`,
+          side: null,
           meta: {},
           blob_sha: sha256,
           text: null,
@@ -119,12 +124,14 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
       ref,
       prompt: null,
       label: null,
+      options: null,
       meta: {},
       items: [
         {
           id: `i_${opts.id}_${ref}`,
           kind: 'text',
           ref,
+          side: null,
           meta: {},
           blob_sha: null,
           text: 'Ellis leans on the railing and says nothing.',
@@ -273,6 +280,7 @@ describe('reviewer routes', () => {
       total: 3,
       prompt: null,
       target: null,
+      options: null,
       reviewer: null,
     } satisfies ReviewerQueueMeta);
   });
@@ -636,6 +644,7 @@ describe('reviewer routes', () => {
       id: 'i_q_card_s001',
       kind: 'image',
       ref: 's001.png',
+      side: null,
       text: null,
       mime: 'image/png',
       width: 64,

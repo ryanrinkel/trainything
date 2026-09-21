@@ -10,8 +10,11 @@ import type {
   Item,
   ItemKind,
   Judgment,
+  Mode,
+  Option,
   Queue,
   Reviewer,
+  Side,
   Verdict,
 } from '../../src/core/model.js';
 
@@ -52,6 +55,7 @@ function imageItem(cardId: string, index: number, ref: string, blobSha: string):
     position: index,
     kind: 'image' as ItemKind,
     ref,
+    side: null,
     meta: {},
     blob_sha: blobSha,
     text: null,
@@ -69,6 +73,7 @@ function textItem(cardId: string, index: number, ref: string, text: string): Ite
     position: index,
     kind: 'text' as ItemKind,
     ref,
+    side: null,
     meta: {},
     blob_sha: null,
     text,
@@ -132,6 +137,7 @@ export function singleFixture(): Fixture {
     identity: 'name_email',
     order: 'coverage',
     completion: { min_reviews_per_card: 2 },
+    options: null,
     prompt: null,
     target: null,
     status: 'closed',
@@ -153,6 +159,7 @@ export function singleFixture(): Fixture {
       ref,
       prompt: 'Does the hair match the reference?',
       label: null,
+      options: null,
       meta: i === 0 ? { pixel_art: true } : {},
       items: [imageItem(id, 1, `${ref}.png`, sha(i + 1))],
     };
@@ -209,6 +216,7 @@ export function pairFixture(): Fixture {
     identity: 'name_email',
     order: 'fixed',
     completion: {},
+    options: null,
     prompt: null,
     target: null,
     status: 'open',
@@ -222,7 +230,7 @@ export function pairFixture(): Fixture {
   const mk = (ref: string, position: number, prompt: string | null, items: (id: string) => Item[]): CardWithItems => {
     const id = `c_${ref}`;
     cardIds.set(ref, id);
-    return { id, queue_id: queue.id, position, ref, prompt, label: null, meta: {}, items: items(id) };
+    return { id, queue_id: queue.id, position, ref, prompt, label: null, options: null, meta: {}, items: items(id) };
   };
 
   const cards: CardWithItems[] = [
@@ -256,6 +264,249 @@ export function pairFixture(): Fixture {
     { card: 'p03', reviewer: 'rv_ana', verdict: 'b', note: 'B reads as the narrator', time: '11:06:00' },
 
     { card: 'p01', reviewer: 'rv_bo', verdict: 'b', time: '11:10:00' },
+  ];
+
+  return { queue, cards, judgments: judgments(specs, cardIds), reviewers };
+}
+
+// ---------------------------------------------------------------------------
+// The three modes added by plan-modes. Peter Pan shaped, because the demo is
+// what these were built for, and a fixture that reads like real data catches
+// what {"a": 1} does not.
+// ---------------------------------------------------------------------------
+
+const EMOTIONS: Option[] = [
+  { id: 'neutral', label: 'Neutral' },
+  { id: 'happy', label: 'Happy', hint: 'playful, teasing, delighted' },
+  { id: 'smug', label: 'Smug', hint: 'proud, nonchalant' },
+  { id: 'angry', label: 'Angry' },
+];
+
+const BEATS: Option[] = [
+  { id: 'joke', label: 'A joke' },
+  { id: 'taunt', label: 'A taunt' },
+  { id: 'question', label: 'A question' },
+  { id: 'promise', label: 'A promise' },
+];
+
+function baseQueue(over: Partial<Queue> & { id: string; title: string; mode: Mode }): Queue {
+  return {
+    owner_id: 'ow_local',
+    project: 'peter-pan',
+    intro: null,
+    feedback: 'optional',
+    identity: 'name_email',
+    order: 'fixed',
+    completion: {},
+    options: null,
+    prompt: null,
+    target: null,
+    status: 'open',
+    share_token: null,
+    public_url: null,
+    created_at: at('13:00:00'),
+    closed_at: null,
+    ...over,
+  };
+}
+
+function sideItem(cardId: string, index: number, ref: string, text: string, side: Side): Item {
+  return { ...textItem(cardId, index, ref, text), side };
+}
+
+/**
+ * choose mode. 4 cards over four emotions:
+ *   l01 unanimous happy (3 votes, one note)
+ *   l02 plurality smug, 2-1 against angry
+ *   l03 contested: 1 happy / 1 angry
+ *   l04 judged, but only skipped
+ */
+export function chooseFixture(): Fixture {
+  const queue = baseQueue({
+    id: 'q_pan_emotion',
+    title: 'What is Peter feeling?',
+    mode: 'choose',
+    prompt: 'What is Peter feeling here?',
+    options: EMOTIONS,
+  });
+
+  const cardIds = new Map<string, string>();
+  const lines: Array<[ref: string, text: string, label: string | null]> = [
+    ['l01', '"Second to the right, and straight on till morning."', null],
+    ['l02', '"I\'m youth, I\'m joy, I\'m a little bird that has broken out of the egg."', null],
+    ['l03', '"To die will be an awfully big adventure."', null],
+    ['l04', '"I forget them after I kill them."', null],
+  ];
+  const cards: CardWithItems[] = lines.map(([ref, text, label], i) => {
+    const id = `c_${ref}`;
+    cardIds.set(ref, id);
+    return {
+      id,
+      queue_id: queue.id,
+      position: i + 1,
+      ref,
+      prompt: null,
+      label,
+      // l03 overrides the queue's list: a card may bring its own.
+      options: ref === 'l03' ? [...EMOTIONS, { id: 'worried', label: 'Worried' }] : null,
+      meta: { narrative_order: i + 1 },
+      items: [textItem(id, 1, ref, text)],
+    };
+  });
+
+  const reviewers: Reviewer[] = [
+    reviewer(queue.id, 'rv_ryan', 'Ryan', 'ryan@example.com', '13:06:00'),
+    reviewer(queue.id, 'rv_ana', 'Ana', 'ana@example.com', '13:08:00'),
+    reviewer(queue.id, 'rv_bo', 'Bo', 'bo@example.com', '13:10:00'),
+  ];
+
+  const specs: JudgmentSpec[] = [
+    { card: 'l01', reviewer: 'rv_ryan', verdict: 'happy', time: '13:00:00' },
+    { card: 'l02', reviewer: 'rv_ryan', verdict: 'smug', note: 'pure swagger', time: '13:01:00' },
+    { card: 'l03', reviewer: 'rv_ryan', verdict: 'happy', time: '13:02:00' },
+    { card: 'l04', reviewer: 'rv_ryan', verdict: 'skip', time: '13:03:00' },
+
+    { card: 'l01', reviewer: 'rv_ana', verdict: 'happy', note: 'reads as delight', time: '13:06:00' },
+    { card: 'l02', reviewer: 'rv_ana', verdict: 'smug', time: '13:07:00' },
+    { card: 'l03', reviewer: 'rv_ana', verdict: 'angry', note: 'defiant, not happy', time: '13:08:00' },
+    { card: 'l04', reviewer: 'rv_ana', verdict: 'skip', time: '13:08:30' },
+
+    { card: 'l01', reviewer: 'rv_bo', verdict: 'happy', time: '13:10:00' },
+    { card: 'l02', reviewer: 'rv_bo', verdict: 'angry', time: '13:11:00' },
+  ];
+
+  return { queue, cards, judgments: judgments(specs, cardIds), reviewers };
+}
+
+/**
+ * select mode. 3 cards over four beats:
+ *   b01 joke + taunt agreed by 2 of 2
+ *   b02 "none of these" from one reviewer, a taunt from the other — taunt sits
+ *       at exactly half, which is what contested means for a tag
+ *   b03 one reviewer only
+ */
+export function selectFixture(): Fixture {
+  const queue = baseQueue({
+    id: 'q_pan_beats',
+    title: 'What is Peter doing?',
+    mode: 'select',
+    prompt: 'What is Peter doing here? Pick any that apply.',
+    options: BEATS,
+  });
+
+  const cardIds = new Map<string, string>();
+  const lines: Array<[ref: string, text: string]> = [
+    ['b01', '"Old, alone, done for."'],
+    ['b02', '"I taught you to fight and to fly. What more could there be?"'],
+    ['b03', '"I shall come back for you."'],
+  ];
+  const cards: CardWithItems[] = lines.map(([ref, text], i) => {
+    const id = `c_${ref}`;
+    cardIds.set(ref, id);
+    return {
+      id,
+      queue_id: queue.id,
+      position: i + 1,
+      ref,
+      prompt: null,
+      label: null,
+      options: null,
+      meta: {},
+      items: [textItem(id, 1, ref, text)],
+    };
+  });
+
+  const reviewers: Reviewer[] = [
+    reviewer(queue.id, 'rv_ryan', 'Ryan', 'ryan@example.com', '14:02:00'),
+    reviewer(queue.id, 'rv_ana', 'Ana', 'ana@example.com', '14:06:00'),
+  ];
+
+  const specs: JudgmentSpec[] = [
+    { card: 'b01', reviewer: 'rv_ryan', verdict: ['taunt', 'joke'], note: 'both at once', time: '14:00:00' },
+    { card: 'b02', reviewer: 'rv_ryan', verdict: ['taunt', 'question'], time: '14:01:00' },
+    { card: 'b03', reviewer: 'rv_ryan', verdict: ['promise'], time: '14:02:00' },
+
+    { card: 'b01', reviewer: 'rv_ana', verdict: ['joke', 'taunt'], time: '14:05:00' },
+    { card: 'b02', reviewer: 'rv_ana', verdict: [], note: 'none of these, really', time: '14:06:00' },
+  ];
+
+  return { queue, cards, judgments: judgments(specs, cardIds), reviewers };
+}
+
+/**
+ * match mode. 2 cards, three lines against three speakers:
+ *   m01 two reviewers, agreeing on two of three placements and splitting the third
+ *   m02 one reviewer who left one line unplaced
+ */
+export function matchFixture(): Fixture {
+  const queue = baseQueue({
+    id: 'q_pan_whosaid',
+    title: 'Who said which line?',
+    mode: 'match',
+    prompt: 'Who said each of these?',
+  });
+
+  const cardIds = new Map<string, string>();
+  const scenes: Array<[ref: string, lines: string[], cast: string[]]> = [
+    [
+      'm01',
+      ['"Second to the right, and straight on till morning."', '"Boy, why are you crying?"', '"Pan, who and what art thou?"'],
+      ['Peter', 'Wendy', 'Hook'],
+    ],
+    [
+      'm02',
+      ['"I do believe in fairies, I do!"', '"You mustn\'t touch me. No one must ever touch me."'],
+      ['Peter', 'Wendy'],
+    ],
+  ];
+  const cards: CardWithItems[] = scenes.map(([ref, lines, cast], i) => {
+    const id = `c_${ref}`;
+    cardIds.set(ref, id);
+    const items: Item[] = [
+      ...lines.map((text, n) => sideItem(id, n + 1, `left-${n + 1}`, text, 'left')),
+      ...cast.map((name, n) => sideItem(id, lines.length + n + 1, `right-${n + 1}`, name, 'right')),
+    ];
+    return {
+      id,
+      queue_id: queue.id,
+      position: i + 1,
+      ref,
+      prompt: null,
+      label: null,
+      options: null,
+      meta: {},
+      items,
+    };
+  });
+
+  const reviewers: Reviewer[] = [
+    reviewer(queue.id, 'rv_ryan', 'Ryan', 'ryan@example.com', '15:01:00'),
+    reviewer(queue.id, 'rv_ana', 'Ana', 'ana@example.com', '15:05:00'),
+  ];
+
+  const specs: JudgmentSpec[] = [
+    {
+      card: 'm01',
+      reviewer: 'rv_ryan',
+      verdict: [
+        ['left-1', 'right-1'],
+        ['left-2', 'right-2'],
+        ['left-3', 'right-3'],
+      ],
+      time: '15:00:00',
+    },
+    { card: 'm02', reviewer: 'rv_ryan', verdict: [['left-1', 'right-2']], note: 'the second one is Peter, surely', time: '15:01:00' },
+
+    {
+      card: 'm01',
+      reviewer: 'rv_ana',
+      verdict: [
+        ['left-1', 'right-1'],
+        ['left-2', 'right-2'],
+        ['left-3', 'right-1'],
+      ],
+      time: '15:05:00',
+    },
   ];
 
   return { queue, cards, judgments: judgments(specs, cardIds), reviewers };

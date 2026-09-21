@@ -236,6 +236,87 @@ describe('mcp server over stdio', () => {
     expect(results.cards[0]?.meta).toEqual({ confidence: 0.15 });
   }, TIMEOUT);
 
+  it('creates a choose queue with its options, and a match queue from inline cards', async () => {
+    const options = [
+      { id: 'happy', label: 'Happy', hint: 'playful, teasing' },
+      { id: 'smug', label: 'Smug' },
+      { id: 'angry', label: 'Angry' },
+    ];
+    const created = jsonOf(
+      await client.callTool({
+        name: 'create_queue',
+        arguments: {
+          title: 'MCP smoke — emotions',
+          prompt: 'What is Peter feeling here?',
+          mode: 'choose',
+          options,
+        },
+      }),
+    );
+    const queue = created['queue'] as Record<string, unknown>;
+    expect(queue['mode']).toBe('choose');
+    expect(queue['options']).toEqual(options);
+
+    // A card may bring its own list; `label` is how a proposed answer is shown.
+    const added = jsonOf(
+      await client.callTool({
+        name: 'add_cards',
+        arguments: {
+          queue_id: String(created['queue_id']),
+          cards: [
+            { ref: 'l01', text: '"Second to the right…"', label: 'happy' },
+            { ref: 'l02', text: '"I forget them after I kill them."', options: [...options, { id: 'cold', label: 'Cold' }] },
+          ],
+        },
+      }),
+    );
+    expect(added['added']).toBe(2);
+
+    const doc = JSON.parse(
+      textOf(
+        await client.callTool({
+          name: 'get_results',
+          arguments: { queue_id: String(created['queue_id']), format: 'json' },
+        }),
+      ),
+    ) as { queue: { options: unknown }; cards: Array<{ ref: string; label: string | null; options: unknown }> };
+    expect(doc.queue.options).toEqual(options);
+    expect(doc.cards[0]).toMatchObject({ ref: 'l01', label: 'happy', options: null });
+    expect((doc.cards[1]?.options as Array<{ id: string }>).map((o) => o.id)).toEqual(['happy', 'smug', 'angry', 'cold']);
+
+    const match = jsonOf(
+      await client.callTool({ name: 'create_queue', arguments: { title: 'MCP smoke — who said it', mode: 'match' } }),
+    );
+    const matched = jsonOf(
+      await client.callTool({
+        name: 'add_cards',
+        arguments: {
+          queue_id: String(match['queue_id']),
+          cards: [
+            {
+              ref: 'm01',
+              items: [
+                { text: '"Second to the right…"', side: 'left' },
+                { text: 'Peter', side: 'right' },
+                { text: 'Wendy', side: 'right' },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(matched['added']).toBe(1);
+  }, TIMEOUT);
+
+  it('refuses options in a mode that has none, with a message an agent can act on', async () => {
+    const result = await client.callTool({
+      name: 'create_queue',
+      arguments: { title: 'MCP smoke — bad options', mode: 'single', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] },
+    });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('options apply to choose and select mode only');
+  }, TIMEOUT);
+
   it('refuses add_cards with no source', async () => {
     const created = jsonOf(
       await client.callTool({ name: 'create_queue', arguments: { title: 'MCP smoke — no source' } }),

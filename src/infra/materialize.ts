@@ -175,6 +175,7 @@ function emptyItem(item: NormalizedItem): NewItem {
     id: newId('i'),
     kind: item.kind,
     ref: item.ref,
+    side: item.side,
     meta: item.meta,
     blob_sha: null,
     text: null,
@@ -347,7 +348,15 @@ export async function materialize(args: {
   for (const card of normalized) {
     const items: NewItem[] = [];
     for (const item of card.items) items.push(await materializeItem(ctx, item));
-    cards.push({ id: newId('c'), ref: card.ref, prompt: card.prompt, label: card.label, meta: card.meta, items });
+    cards.push({
+      id: newId('c'),
+      ref: card.ref,
+      prompt: card.prompt,
+      label: card.label,
+      options: card.options,
+      meta: card.meta,
+      items,
+    });
   }
 
   return { cards, warnings };

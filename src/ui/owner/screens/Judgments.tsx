@@ -11,27 +11,40 @@
  * over the already-loaded results document.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { Mode, ResultsCard } from '../../../core/model.js';
+import type { Mode, Option, ResultsCard } from '../../../core/model.js';
 import { Media } from '../../media/Media.js';
 import { ConsensusPill, VerdictPill } from '../components/Pill.js';
 import { dateTime, duration, groupDigits } from '../format.js';
 import { DEFAULT_FILTER, selectCards, type JudgmentFilter, type SortKey, type VerdictFilter } from '../judgments.js';
-import { toReviewerCard } from '../results.js';
+import { countsLabel, optionLabels, toReviewerCard } from '../results.js';
 import type { QueueState } from '../useQueue.js';
 
 const PAGE = 100;
 
-function verdictOptions(mode: Mode): Array<{ value: VerdictFilter; label: string }> {
-  const verdicts: Array<{ value: VerdictFilter; label: string }> =
-    mode === 'pair'
-      ? [
-          { value: 'a', label: 'A' },
-          { value: 'b', label: 'B' },
-        ]
-      : [
-          { value: 'accept', label: 'Accept' },
-          { value: 'reject', label: 'Reject' },
-        ];
+/**
+ * What one can filter by. In choose and select that is the queue's own
+ * vocabulary — filtering a 180-card emotion queue down to the angry ones is
+ * the whole reason the tab exists — so the options come from the queue, not
+ * from a constant. Match has no single-value consensus to filter by, so it
+ * gets contested and unjudged and nothing else.
+ */
+function verdictOptions(mode: Mode, options: Option[]): Array<{ value: VerdictFilter; label: string }> {
+  let verdicts: Array<{ value: VerdictFilter; label: string }>;
+  if (mode === 'pair') {
+    verdicts = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B' },
+    ];
+  } else if (mode === 'choose' || mode === 'select') {
+    verdicts = options.map((option) => ({ value: option.id, label: option.label }));
+  } else if (mode === 'match') {
+    verdicts = [];
+  } else {
+    verdicts = [
+      { value: 'accept', label: 'Accept' },
+      { value: 'reject', label: 'Reject' },
+    ];
+  }
   return [
     { value: 'all', label: 'Every card' },
     ...verdicts,
@@ -46,18 +59,22 @@ function CardRow({
   slug,
   names,
   defaultPrompt,
+  labels,
 }: {
   card: ResultsCard;
   mode: Mode;
   slug: string;
   names: Map<string, string>;
   defaultPrompt: string | null;
+  labels: ReadonlyMap<string, string>;
 }) {
   const prompt = card.prompt ?? defaultPrompt;
   const counts =
     mode === 'pair'
       ? `${card.summary.a} A / ${card.summary.b} B`
-      : `${card.summary.accept} accept / ${card.summary.reject} reject`;
+      : mode === 'single'
+        ? `${card.summary.accept} accept / ${card.summary.reject} reject`
+        : countsLabel(card.summary.counts, labels, mode === 'match');
 
   return (
     <li className="o-judge-card">
@@ -71,7 +88,7 @@ function CardRow({
           {card.summary.contested ? (
             <span className="o-badge">contested</span>
           ) : (
-            <ConsensusPill consensus={card.summary.consensus} />
+            <ConsensusPill consensus={card.summary.consensus} labels={labels} />
           )}
         </div>
         {prompt === null ? null : <p className="muted">{prompt}</p>}
@@ -88,7 +105,7 @@ function CardRow({
             {card.judgments.map((judgment, index) => (
               <li className="o-judge-row" key={`${judgment.reviewer}-${index}`}>
                 <span className="o-judge-who">{names.get(judgment.reviewer) ?? 'anonymous'}</span>
-                <VerdictPill verdict={judgment.verdict} />
+                <VerdictPill verdict={judgment.verdict} labels={labels} />
                 <span className="o-judge-note">{judgment.note ?? ''}</span>
                 <span className="o-judge-time">{duration(judgment.ms)}</span>
                 <span className="o-judge-when">{dateTime(judgment.at)}</span>
@@ -118,6 +135,7 @@ export function Judgments({ state }: { state: QueueState }) {
 
   const queue = detail.queue;
   const slug = queue.share_token ?? queue.id;
+  const labels = optionLabels(results);
   const names = new Map<string, string>();
   for (const reviewer of results.reviewers) names.set(reviewer.id, reviewer.name ?? 'anonymous');
 
@@ -139,7 +157,7 @@ export function Judgments({ state }: { state: QueueState }) {
             value={filter.verdict}
             onChange={(event) => set('verdict', event.target.value as VerdictFilter)}
           >
-            {verdictOptions(queue.mode).map((option) => (
+            {verdictOptions(queue.mode, queue.options ?? []).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -196,6 +214,7 @@ export function Judgments({ state }: { state: QueueState }) {
                 slug={slug}
                 names={names}
                 defaultPrompt={queue.prompt}
+                labels={labels}
               />
             ))}
           </ul>

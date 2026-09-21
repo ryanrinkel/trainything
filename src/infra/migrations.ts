@@ -124,4 +124,16 @@ export const MIGRATIONS: Migration[] = [
   `ALTER TABLE cards ADD COLUMN label TEXT;`,
   // 005 — link names for queues that predate them (2026-09-20).
   nameUnsharedQueues,
+  // 006 — the three new modes (2026-09-21). `options_json` is the answer list
+  // for choose and select, on the queue and overridable per card; `side` is
+  // which column a match item sits in. Every one is nullable, so single and
+  // pair rows written before today are already correct.
+  //
+  // `judgments.verdict` is deliberately untouched: a string verdict still goes
+  // in raw and an array goes in as JSON text, which is why no data moves here.
+  `
+  ALTER TABLE queues ADD COLUMN options_json TEXT;
+  ALTER TABLE cards  ADD COLUMN options_json TEXT;
+  ALTER TABLE items  ADD COLUMN side TEXT;
+  `,
 ];

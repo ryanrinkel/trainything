@@ -914,3 +914,130 @@
     grid-column: auto;
   }
 }
+
+/* ------------------------------------------- the answer list (plan-modes §4) */
+
+.o-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-options-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.o-option-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-option-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.o-option-row input {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+}
+
+.o-option-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.o-option-drop {
+  min-height: 34px;
+  padding: 0 10px;
+}
+
+@media (max-width: 640px) {
+  .o-option-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .o-option-hint {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ------------------------------------------ the distribution (plan-modes §4) */
+
+.o-dist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.o-dist caption {
+  padding-bottom: 6px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.o-dist th,
+.o-dist td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.o-dist thead th {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.o-dist tbody th {
+  font-weight: 600;
+}
+
+.o-dist td:last-child {
+  width: 40%;
+}
+
+/* A verdict that is a set of ids has no colour of its own. */
+.o-pill-set {
+  color: var(--muted);
+  border-color: var(--line);
+}
+
+/* ------------------------------------ match, read-only (owner's previews) */
+
+.match-static .match-list {
+  gap: 4px;
+}
+
+.match-static-item {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.match-static-ref {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}

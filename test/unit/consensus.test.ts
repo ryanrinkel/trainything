@@ -12,6 +12,7 @@ describe('summarizeCard — single mode', () => {
       skip: 0,
       a: 0,
       b: 0,
+      counts: {},
       n: 3,
       consensus: 'accept',
       agreement: 0.667,
@@ -61,6 +62,7 @@ describe('summarizeCard — single mode', () => {
       skip: 2,
       a: 0,
       b: 0,
+      counts: {},
       n: 0,
       consensus: null,
       agreement: 0,
@@ -90,6 +92,7 @@ describe('summarizeCard — pair mode', () => {
       skip: 0,
       a: 2,
       b: 1,
+      counts: {},
       n: 3,
       consensus: 'a',
       agreement: 0.667,
@@ -137,5 +140,152 @@ describe('contestedCount', () => {
 
   it('is 0 with no judgments', () => {
     expect(contestedCount('single', ['c1', 'c2'], [])).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The three modes added by plan-modes §2.4. One rule, three readings, and the
+// readings differ exactly where "majority" has to mean something new.
+// ---------------------------------------------------------------------------
+
+describe('summarizeCard — choose mode', () => {
+  it('takes the plurality, not an absolute majority', () => {
+    // 2 happy, 1 smug, 1 angry: happy wins with less than half the room.
+    const s = summarizeCard('choose', j('happy', 'happy', 'smug', 'angry'));
+    expect(s.counts).toEqual({ happy: 2, smug: 1, angry: 1 });
+    expect(s.consensus).toBe('happy');
+    expect(s.agreement).toBe(0.5);
+    expect(s.contested).toBe(false);
+  });
+
+  it('a tie for first is contested, however many options there are', () => {
+    const s = summarizeCard('choose', j('happy', 'angry', 'smug'));
+    expect(s.consensus).toBe('contested');
+    expect(s.contested).toBe(true);
+    expect(s.agreement).toBe(0.333);
+  });
+
+  it('n = 1 is that verdict, at agreement 1', () => {
+    expect(summarizeCard('choose', j('smug'))).toMatchObject({ consensus: 'smug', agreement: 1, n: 1 });
+  });
+
+  it('skips never vote, and all-skips is no consensus at all', () => {
+    const s = summarizeCard('choose', j('happy', 'skip', 'skip'));
+    expect(s).toMatchObject({ consensus: 'happy', n: 1, skip: 2, agreement: 1 });
+    expect(summarizeCard('choose', j('skip', 'skip'))).toMatchObject({
+      consensus: null,
+      agreement: 0,
+      contested: false,
+      counts: {},
+    });
+  });
+});
+
+describe('summarizeCard — select mode', () => {
+  it('counts each option separately and keeps the ids a majority ticked', () => {
+    const s = summarizeCard('select', j(['joke', 'taunt'], ['taunt'], ['taunt', 'lie']));
+    expect(s.counts).toEqual({ joke: 1, taunt: 3, lie: 1 });
+    expect(s.consensus).toEqual(['taunt']);
+    expect(s.contested).toBe(false);
+  });
+
+  it('an option at exactly half the room is contested, like a 2-2 split', () => {
+    const s = summarizeCard('select', j(['taunt'], []));
+    expect(s.consensus).toEqual([]);
+    expect(s.contested).toBe(true);
+  });
+
+  it('"none of these" is a real answer, agreed on', () => {
+    const s = summarizeCard('select', j([], []));
+    expect(s.n).toBe(2);
+    expect(s.consensus).toEqual([]);
+    expect(s.agreement).toBe(1);
+    expect(s.contested).toBe(false);
+  });
+
+  it('a duplicate id inside one verdict is still one reviewer', () => {
+    expect(summarizeCard('select', j(['joke', 'joke'])).counts).toEqual({ joke: 1 });
+  });
+
+  it('agreement averages how lopsided each option was', () => {
+    // joke: 2/2 unanimous. lie: 1/2 split. Mean of 1 and 0.5.
+    expect(summarizeCard('select', j(['joke', 'lie'], ['joke'])).agreement).toBe(0.75);
+  });
+});
+
+describe('summarizeCard — match mode', () => {
+  const pairs = (...entries: Array<[string, string]>): Verdict => entries;
+
+  it('keeps the pairs a majority drew and counts every one', () => {
+    const s = summarizeCard('match', [
+      { verdict: pairs(['l1', 'r1'], ['l2', 'r2']) },
+      { verdict: pairs(['l1', 'r1'], ['l2', 'r2']) },
+      { verdict: pairs(['l1', 'r1'], ['l2', 'r3']) },
+    ]);
+    expect(s.counts).toEqual({ 'l1>r1': 3, 'l2>r2': 2, 'l2>r3': 1 });
+    expect(s.consensus).toEqual([
+      ['l1', 'r1'],
+      ['l2', 'r2'],
+    ]);
+    expect(s.contested).toBe(false);
+  });
+
+  it('one right item may serve several left items', () => {
+    const s = summarizeCard('match', [{ verdict: pairs(['l1', 'r1'], ['l2', 'r1'], ['l3', 'r1']) }]);
+    expect(s.consensus).toEqual([
+      ['l1', 'r1'],
+      ['l2', 'r1'],
+      ['l3', 'r1'],
+    ]);
+    expect(s.agreement).toBe(1);
+  });
+
+  it('two rights tied for first on one left item is contested', () => {
+    const s = summarizeCard('match', [
+      { verdict: pairs(['l1', 'r1']) },
+      { verdict: pairs(['l1', 'r2']) },
+      { verdict: pairs(['l1', 'r3']) },
+    ]);
+    expect(s.consensus).toEqual([]);
+    expect(s.contested).toBe(true);
+  });
+
+  it('leaving an item unplaced is an answer: half the room placing it is a split', () => {
+    const s = summarizeCard('match', [{ verdict: pairs(['l1', 'r1']) }, { verdict: [] }]);
+    expect(s.counts).toEqual({ 'l1>r1': 1 });
+    expect(s.consensus).toEqual([]);
+    expect(s.contested).toBe(true);
+    expect(s.agreement).toBe(0.5);
+  });
+
+  it('nothing placed by anyone is agreement, not disagreement', () => {
+    expect(summarizeCard('match', [{ verdict: [] }, { verdict: [] }])).toMatchObject({
+      n: 2,
+      consensus: [],
+      agreement: 1,
+      contested: false,
+    });
+  });
+
+  it('n = 0 is no consensus, as in every mode', () => {
+    expect(summarizeCard('match', j('skip'))).toMatchObject({ consensus: null, agreement: 0, n: 0 });
+  });
+});
+
+describe('contestedCount — the new modes', () => {
+  it('counts a choose tie and a select half-split', () => {
+    expect(
+      contestedCount('choose', ['c1', 'c2'], [
+        { card_id: 'c1', verdict: 'happy' },
+        { card_id: 'c1', verdict: 'angry' },
+        { card_id: 'c2', verdict: 'happy' },
+      ]),
+    ).toBe(1);
+    expect(
+      contestedCount('select', ['c1'], [
+        { card_id: 'c1', verdict: ['joke'] },
+        { card_id: 'c1', verdict: [] },
+      ]),
+    ).toBe(1);
   });
 });

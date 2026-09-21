@@ -27,6 +27,7 @@ function card(
     ref,
     prompt: null,
     label: null,
+    options: null,
     meta: {},
     items: [],
     judgments: rows,

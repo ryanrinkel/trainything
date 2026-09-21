@@ -13,8 +13,9 @@ describe('normalizeCards — forms', () => {
         ref: 's042',
         prompt: 'Hair correct?',
         label: null,
+        options: null,
         meta: {},
-        items: [{ kind: 'image', ref: 's042.png', meta: {}, src: './out/s042.png', text: null }],
+        items: [{ kind: 'image', ref: 's042.png', side: null, meta: {}, src: './out/s042.png', text: null }],
       },
     ]);
   });
@@ -158,5 +159,148 @@ describe('normalizeCards — defaults', () => {
     );
     expect(cards[0]?.meta).toEqual({ card: 1 });
     expect(cards[0]?.items[0]?.meta).toEqual({ item: 2 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The three modes added by plan-modes §2.2. Ingest is the last place a bad
+// card can be stopped cheaply: after this it is rows, and the reviewer is the
+// one who finds out.
+// ---------------------------------------------------------------------------
+
+const choose = { mode: 'choose', startIndex: 0 } as const;
+const match = { mode: 'match', startIndex: 0 } as const;
+const OPTS = [
+  { id: 'happy', label: 'Happy' },
+  { id: 'angry', label: 'Angry' },
+];
+
+describe('normalizeCards — options', () => {
+  it("keeps a card's own list in choose mode", () => {
+    const { cards } = normalizeCards([{ text: 'a line', options: OPTS }], choose);
+    expect(cards[0]?.options).toEqual(OPTS);
+  });
+
+  it('defaults to null, meaning "use the queue\'s"', () => {
+    expect(normalizeCards([{ text: 'a line' }], choose).cards[0]?.options).toBeNull();
+  });
+
+  it('rejects options in a mode that has none, naming the mode', () => {
+    expect(() => normalizeCards([{ ref: 'x', text: 'a', options: OPTS }], single)).toThrow(
+      /card x: options apply to choose and select mode only, not single/,
+    );
+  });
+
+  it('rejects two options with the same id', () => {
+    expect(() =>
+      normalizeCards([{ ref: 'x', text: 'a', options: [...OPTS, { id: 'happy', label: 'Happy again' }] }], choose),
+    ).toThrow(/duplicate option id "happy"/);
+  });
+});
+
+describe('normalizeCards — match sides', () => {
+  const scene = (over: Partial<CardInput> = {}): CardInput => ({
+    ref: 'm1',
+    items: [
+      { text: 'a line', side: 'left' },
+      { text: 'another line', side: 'left' },
+      { text: 'Peter', side: 'right' },
+      { text: 'Wendy', side: 'right' },
+    ],
+    ...over,
+  });
+
+  it('keeps each item on its side and numbers refs within it', () => {
+    const { cards } = normalizeCards([scene()], match);
+    expect(cards[0]?.items.map((i) => [i.ref, i.side])).toEqual([
+      ['left-1', 'left'],
+      ['left-2', 'left'],
+      ['right-1', 'right'],
+      ['right-2', 'right'],
+    ]);
+  });
+
+  it('never guesses a match ref from the src: two lines from one file would collide', () => {
+    const { cards } = normalizeCards(
+      [
+        {
+          ref: 'm2',
+          items: [
+            { src: './scene.png', side: 'left' },
+            { src: './scene.png', side: 'right' },
+          ],
+        },
+      ],
+      match,
+    );
+    expect(cards[0]?.items.map((i) => i.ref)).toEqual(['left-1', 'right-1']);
+  });
+
+  it('honours an explicit ref, and refuses a duplicate one', () => {
+    const { cards } = normalizeCards(
+      [
+        {
+          ref: 'm3',
+          items: [
+            { text: 'a', side: 'left', ref: 'line' },
+            { text: 'Peter', side: 'right', ref: 'peter' },
+          ],
+        },
+      ],
+      match,
+    );
+    expect(cards[0]?.items.map((i) => i.ref)).toEqual(['line', 'peter']);
+    expect(() =>
+      normalizeCards(
+        [
+          {
+            ref: 'm4',
+            items: [
+              { text: 'a', side: 'left', ref: 'same' },
+              { text: 'Peter', side: 'right', ref: 'same' },
+            ],
+          },
+        ],
+        match,
+      ),
+    ).toThrow(/duplicate item ref "same" on a match card/);
+  });
+
+  it('refuses a ref holding the pair separator: results count pairs under "left>right"', () => {
+    expect(() =>
+      normalizeCards(
+        [{ ref: 'm5', items: [{ text: 'a', side: 'left', ref: 'a>b' }, { text: 'P', side: 'right' }] }],
+        match,
+      ),
+    ).toThrow(/cannot contain ">"/);
+  });
+
+  it('needs both sides', () => {
+    expect(() =>
+      normalizeCards([{ ref: 'm6', items: [{ text: 'a', side: 'left' }, { text: 'b', side: 'left' }] }], match),
+    ).toThrow(/card m6: match cards need at least one right item/);
+  });
+
+  it('needs a side on every item', () => {
+    expect(() =>
+      normalizeCards([{ ref: 'm7', items: [{ text: 'a', side: 'left' }, { text: 'P' }] }], match),
+    ).toThrow(/card m7 item #2: match cards need side: "left" or "right" on every item/);
+  });
+
+  it('refuses a seventh item on one side', () => {
+    const seven: CardInput = {
+      ref: 'm8',
+      items: [
+        ...Array.from({ length: 7 }, (_, i) => ({ text: `line ${i}`, side: 'left' as const })),
+        { text: 'Peter', side: 'right' as const },
+      ],
+    };
+    expect(() => normalizeCards([seven], match)).toThrow(/card m8: 7 items on the left — at most 6 per side/);
+  });
+
+  it('refuses a side outside match mode, naming the mode', () => {
+    expect(() => normalizeCards([{ ref: 'x', items: [{ text: 'a', side: 'left' }] }], single)).toThrow(
+      /card x item #1: side applies to match mode only, not single/,
+    );
   });
 });

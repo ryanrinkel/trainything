@@ -14,8 +14,8 @@
  * Close and reopen live here too, each stating what a reviewer will see.
  */
 import { useEffect, useState } from 'react';
-import { FEEDBACKS, IDENTITIES, MODES, ORDERS } from '../../../core/model.js';
-import type { Feedback, Identity, Mode, Order } from '../../../core/model.js';
+import { FEEDBACKS, IDENTITIES, MODES, ORDERS, usesOptions } from '../../../core/model.js';
+import type { Feedback, Identity, Mode, Option, Order } from '../../../core/model.js';
 import { closeQueue, describeError, patchQueue, reopenQueue } from '../api.js';
 import { dateTime, fromLocalInput, toLocalInput } from '../format.js';
 import { queuePath, navigate } from '../router.js';
@@ -44,7 +44,108 @@ const IDENTITY_HELP: Record<Identity, string> = {
 const MODE_HELP: Record<Mode, string> = {
   single: 'single: one thing per card, accept or reject.',
   pair: 'pair: two things per card, pick A or B.',
+  choose: 'choose: one thing per card, pick one of the options below.',
+  select: 'select: one thing per card, pick any of the options below (or none).',
+  match: 'match: pair the left-hand items with the right-hand ones. Cards come from a manifest whose items carry side.',
 };
+
+/** A new row's id, kept in the shape OptionSchema accepts. */
+function optionIdFrom(label: string, taken: ReadonlySet<string>): string {
+  const base = label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  const seed = base === '' || !/^[a-z0-9]/.test(base) ? 'option' : base;
+  if (!taken.has(seed) && seed !== 'skip') return seed;
+  for (let n = 2; ; n++) {
+    const candidate = `${seed}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/**
+ * The answer list (plan-modes §4). Labels and hints stay editable for the life
+ * of the queue — they are what the reviewer reads, not what the data says —
+ * and new options can be appended at any time. Ids go read-only the moment
+ * cards exist, and rows stop being removable, because a stored verdict is an
+ * id: renaming or dropping one would rewrite judgments that are already in.
+ */
+function OptionsEditor({
+  options,
+  locked,
+  disabled,
+  onChange,
+}: {
+  options: Option[];
+  /** the queue has cards */
+  locked: boolean;
+  disabled: boolean;
+  onChange: (next: Option[]) => void;
+}) {
+  const set = (index: number, patch: Partial<Option>): void => {
+    onChange(options.map((option, i) => (i === index ? { ...option, ...patch } : option)));
+  };
+
+  return (
+    <div className="o-options">
+      <span className="o-options-title">Options</span>
+      <ul className="o-option-list">
+        {options.map((option, index) => (
+          <li className="o-option-row" key={option.id}>
+            <input
+              className="o-option-id"
+              value={option.id}
+              onChange={(event) => set(index, { id: event.target.value.trim() })}
+              disabled={disabled || locked}
+              spellCheck={false}
+              aria-label={`Option ${index + 1} id`}
+            />
+            <input
+              className="o-option-label"
+              value={option.label}
+              onChange={(event) => set(index, { label: event.target.value })}
+              disabled={disabled}
+              aria-label={`Option ${index + 1} label`}
+            />
+            <input
+              className="o-option-hint"
+              value={option.hint ?? ''}
+              placeholder="hint (optional)"
+              onChange={(event) => set(index, { hint: event.target.value })}
+              disabled={disabled}
+              aria-label={`Option ${index + 1} hint`}
+            />
+            <button
+              type="button"
+              className="btn btn-quiet o-option-drop"
+              onClick={() => onChange(options.filter((_, i) => i !== index))}
+              disabled={disabled || locked || options.length <= 2}
+              aria-label={`Remove option ${option.id}`}
+            >
+              &times;
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        className="btn btn-quiet"
+        disabled={disabled || options.length >= 12}
+        onClick={() =>
+          onChange([...options, { id: optionIdFrom('option', new Set(options.map((o) => o.id))), label: '' }])
+        }
+      >
+        Add an option
+      </button>
+      <small className="o-hint">
+        {locked
+          ? 'Ids are locked and options cannot be removed once the queue has cards: judgments already refer to them. Labels, hints and new options are fine.'
+          : 'The id is what lands in the results; the label is what the reviewer taps. Two to twelve.'}
+      </small>
+    </div>
+  );
+}
 
 const ORDER_HELP: Record<Order, string> = {
   coverage: 'coverage: least-judged cards first, so reviewers spread out.',
@@ -298,6 +399,15 @@ export function Settings({ handle, state }: { handle: string; state: QueueState 
             {locked ? 'Locked once the queue has cards.' : MODE_HELP[form.mode]}
           </small>
         </label>
+
+        {usesOptions(form.mode) ? (
+          <OptionsEditor
+            options={form.options}
+            locked={locked}
+            disabled={saving}
+            onChange={(next) => set('options', next)}
+          />
+        ) : null}
 
         <label className="o-field">
           <span>Order</span>

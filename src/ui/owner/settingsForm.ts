@@ -10,7 +10,8 @@
  * Everything in the form is a string, because that is what an `<input>` gives
  * back; the parsing happens here, once.
  */
-import type { Completion, Feedback, Identity, Mode, Order, Queue, QueuePatch } from '../../core/model.js';
+import { usesOptions } from '../../core/model.js';
+import type { Completion, Feedback, Identity, Mode, Option, Order, Queue, QueuePatch } from '../../core/model.js';
 
 export interface SettingsForm {
   title: string;
@@ -27,6 +28,8 @@ export interface SettingsForm {
   deadline: string;
   mode: Mode;
   order: Order;
+  /** choose / select only: the answer list, edited in place */
+  options: Option[];
 }
 
 /** Local wall time in, ISO with an offset out (format.fromLocalInput). */
@@ -48,6 +51,7 @@ export function formFromQueue(queue: Queue, encodeLocal: (iso: string | null) =>
     deadline: encodeLocal(queue.completion.deadline ?? null),
     mode: queue.mode,
     order: queue.order,
+    options: queue.options ?? [],
   };
 }
 
@@ -63,8 +67,23 @@ export function sameForm(a: SettingsForm, b: SettingsForm): boolean {
     a.minReviews === b.minReviews &&
     a.deadline === b.deadline &&
     a.mode === b.mode &&
-    a.order === b.order
+    a.order === b.order &&
+    sameOptions(a.options, b.options)
   );
+}
+
+/** Field by field: a relabelled option is a change, a reordered list is too. */
+export function sameOptions(a: readonly Option[], b: readonly Option[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((option, i) => {
+    const other = b[i];
+    return (
+      other !== undefined &&
+      option.id === other.id &&
+      option.label === other.label &&
+      (option.hint ?? '') === (other.hint ?? '')
+    );
+  });
 }
 
 function positiveInt(value: string): number | null {
@@ -103,6 +122,16 @@ export function buildPatch(
   if (form.identity !== queue.identity) patch.identity = form.identity;
   if (form.mode !== queue.mode) patch.mode = form.mode;
   if (form.order !== queue.order) patch.order = form.order;
+
+  // The list only travels for a mode that has one, and only when it changed:
+  // sending it unchanged would be a no-op the server still has to check
+  // against every stored verdict.
+  if (usesOptions(form.mode) && form.options.length >= 2 && !sameOptions(form.options, queue.options ?? [])) {
+    patch.options = form.options.map((option) => {
+      const hint = (option.hint ?? '').trim();
+      return hint === '' ? { id: option.id, label: option.label.trim() } : { id: option.id, label: option.label.trim(), hint };
+    });
+  }
 
   const target = positiveInt(form.target);
   if (target !== queue.target) patch.target = target;

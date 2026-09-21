@@ -16,10 +16,15 @@
  *              disabled until the note is non-empty; a server 400 is shown and
  *              the card is kept.
  *
- * Pair mode note: `on_reject` has no reject in pair mode -- B is not a
- * rejection, it is a preference -- so a pair queue set to `on_reject` behaves
- * exactly like `optional`. Nothing gates the loop and a note can still be
- * attached to either choice.
+ * Modes without a reject: `on_reject` has no rejection to hang on in pair,
+ * choose, select or match -- B is not a rejection, it is a preference; an
+ * option id is not a rejection either -- so those queues behave exactly like
+ * `optional`. Nothing gates the loop and a note can still ride along.
+ *
+ * The verdict this hook submits is whatever the mode's control produced: a
+ * string, a list of option ids, or a list of [left, right] pairs. Building
+ * that value is the screen's job (see useSelection.ts); sending it, timing it
+ * and locking out double submits is this one's.
  *
  * The target
  * ----------
@@ -137,8 +142,10 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     [feedback, mode],
   );
 
-  const canAddNote =
-    feedback === 'optional' || (feedback === 'on_reject' && mode === 'pair');
+  // `on_reject` has no reject to hang on outside single mode, so it reads as
+  // `optional` there: nothing gates the loop and a note can still ride along
+  // (plan-modes §2.8).
+  const canAddNote = feedback === 'optional' || (feedback === 'on_reject' && mode !== 'single');
 
   const fail = useCallback((err: unknown): void => {
     if (err instanceof ApiError) {

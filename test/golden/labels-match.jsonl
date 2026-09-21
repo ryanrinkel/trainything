@@ -1,0 +1,2 @@
+{"ref":"m01","label":null,"verdict":[["left-1","right-1"],["left-2","right-2"]],"counts":{"left-1>right-1":2,"left-2>right-2":2,"left-3>right-3":1,"left-3>right-1":1},"n":2,"contested":true,"notes":[]}
+{"ref":"m02","label":null,"verdict":[["left-1","right-2"]],"counts":{"left-1>right-2":1},"n":1,"contested":false,"notes":["the second one is Peter, surely"]}

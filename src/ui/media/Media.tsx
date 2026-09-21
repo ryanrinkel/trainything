@@ -1,8 +1,14 @@
 /**
  * Media dispatch (design 7.4) and the pair layout (design 7.3).
  *
- * Single mode renders the one item. Pair mode labels the two items A and B --
- * side by side in landscape, stacked in portrait, which is CSS, not a branch.
+ * Single mode renders the one item -- and so do choose and select, whose cards
+ * carry one item and put their control underneath. Pair mode labels the two
+ * items A and B -- side by side in landscape, stacked in portrait, which is
+ * CSS, not a branch.
+ *
+ * Match renders both sides read-only, which is what the owner's card preview
+ * and contested list want; the reviewer's interactive board is its own
+ * component (ui/controls/MatchBoard.tsx).
  *
  * Audio gets the browser's own player for the prototype; video too, but it
  * autoplays and loops (Video.tsx). Waveforms and Space-to-play are
@@ -41,6 +47,32 @@ function One({ item }: { item: ReviewerItem }) {
 }
 
 export function Media({ card, mode }: { card: ReviewerCard; mode: Mode }) {
+  if (mode === 'match') {
+    const sides: Array<['left' | 'right', string]> = [
+      ['left', 'To place'],
+      ['right', 'Goes with'],
+    ];
+    return (
+      <div className="match match-static">
+        {sides.map(([side, title]) => (
+          <div className={`match-col match-col-${side}`} key={side}>
+            <h3 className="match-col-title">{title}</h3>
+            <ul className="match-list">
+              {card.items
+                .filter((item) => item.side === side)
+                .map((item) => (
+                  <li className="match-static-item" key={item.id}>
+                    <span className="match-static-ref">{item.ref}</span>
+                    <One item={item} />
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   if (mode === 'pair') {
     const labels = ['A', 'B'];
     return (

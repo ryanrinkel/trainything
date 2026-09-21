@@ -68,6 +68,7 @@ describe('createApp', () => {
       feedback: 'optional',
       identity: 'name_email',
       order: 'coverage',
+      options: null,
       completion: {},
       prompt: null,
       target: null,

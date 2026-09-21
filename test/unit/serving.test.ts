@@ -25,6 +25,7 @@ function makeQueue(over: Partial<Queue> = {}): Queue {
     identity: 'name_email',
     order: 'coverage',
     completion: {},
+    options: null,
     prompt: null,
     target: null,
     status: 'open',
@@ -47,6 +48,7 @@ const CARD: CardWithItems = {
   ref: 's001',
   prompt: null,
   label: null,
+  options: null,
   meta: {},
   items: [],
 };
@@ -58,6 +60,10 @@ const judge = (over: Partial<JudgeRequest> = {}): JudgeRequest => ({
 });
 
 describe('allowedVerdicts', () => {
+  it('is null for the modes whose verdicts come from the card', () => {
+    for (const mode of ['choose', 'select', 'match'] as const) expect(allowedVerdicts(mode)).toBeNull();
+  });
+
   it('single mode', () => {
     expect(allowedVerdicts('single')).toEqual(['accept', 'reject', 'skip']);
   });
@@ -188,5 +194,164 @@ describe('validateJudgment', () => {
 
   it('checks the closed queue before anything else', () => {
     expect(() => validateJudgment(q('single', 'required', 'closed'), judge({ note: 'x' }))).toThrow(/closed/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The three modes added by plan-modes §2.3. What is legal is decided by the
+// card, not by a constant, so every case below hands one in.
+// ---------------------------------------------------------------------------
+
+const EMOTIONS = [
+  { id: 'happy', label: 'Happy' },
+  { id: 'angry', label: 'Angry' },
+  { id: 'smug', label: 'Smug' },
+];
+
+const BEATS = [
+  { id: 'joke', label: 'A joke' },
+  { id: 'taunt', label: 'A taunt' },
+];
+
+function matchCard(): { options: null; items: Array<{ ref: string; side: 'left' | 'right' }> } {
+  return {
+    options: null,
+    items: [
+      { ref: 'left-1', side: 'left' },
+      { ref: 'left-2', side: 'left' },
+      { ref: 'right-1', side: 'right' },
+      { ref: 'right-2', side: 'right' },
+    ],
+  };
+}
+
+describe('validateJudgment — choose', () => {
+  const queue = makeQueue({ mode: 'choose', options: EMOTIONS });
+  const card = { options: null, items: [] };
+
+  it('takes one id from the list in force', () => {
+    expect(validateJudgment(queue, { card_id: 'c', verdict: 'smug' }, card).verdict).toBe('smug');
+  });
+
+  it('names the offending id, and what was allowed', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: 'sad' }, card)).toThrow(
+      /"sad" is not one of this card's options \(expected happy \| angry \| smug\)/,
+    );
+  });
+
+  it('rejects a list where one answer was asked for', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: ['happy'] }, card)).toThrow(
+      /choose mode takes one option id/,
+    );
+  });
+
+  it("prefers the card's own list over the queue's", () => {
+    const own = { options: [{ id: 'worried', label: 'Worried' }, { id: 'tender', label: 'Tender' }], items: [] };
+    expect(validateJudgment(queue, { card_id: 'c', verdict: 'worried' }, own).verdict).toBe('worried');
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: 'happy' }, own)).toThrow(/not one of this card/);
+  });
+
+  it('skip is legal and is never an option id', () => {
+    expect(validateJudgment(queue, { card_id: 'c', verdict: 'skip' }, card).verdict).toBe('skip');
+  });
+});
+
+describe('validateJudgment — select', () => {
+  const queue = makeQueue({ mode: 'select', options: BEATS });
+  const card = { options: null, items: [] };
+
+  it('takes a set of ids, and an empty set for "none of these"', () => {
+    expect(validateJudgment(queue, { card_id: 'c', verdict: ['taunt', 'joke'] }, card).verdict).toEqual([
+      'taunt',
+      'joke',
+    ]);
+    expect(validateJudgment(queue, { card_id: 'c', verdict: [] }, card).verdict).toEqual([]);
+  });
+
+  it('rejects an unknown id, naming it', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: ['joke', 'lie'] }, card)).toThrow(
+      /"lie" is not one of this card's options/,
+    );
+  });
+
+  it('rejects the same id twice', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: ['joke', 'joke'] }, card)).toThrow(
+      /"joke" appears twice/,
+    );
+  });
+
+  it('rejects a bare string: the gesture is a set', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: 'joke' }, card)).toThrow(
+      /select mode takes a list of option ids/,
+    );
+  });
+});
+
+describe('validateJudgment — match', () => {
+  const queue = makeQueue({ mode: 'match' });
+
+  it('takes pairs over this card, and an empty list', () => {
+    const verdict = validateJudgment(
+      queue,
+      { card_id: 'c', verdict: [['left-1', 'right-2'], ['left-2', 'right-2']] },
+      matchCard(),
+    ).verdict;
+    expect(verdict).toEqual([
+      ['left-1', 'right-2'],
+      ['left-2', 'right-2'],
+    ]);
+    expect(validateJudgment(queue, { card_id: 'c', verdict: [] }, matchCard()).verdict).toEqual([]);
+  });
+
+  it('a right item may serve several left items', () => {
+    expect(
+      validateJudgment(
+        queue,
+        { card_id: 'c', verdict: [['left-1', 'right-1'], ['left-2', 'right-1']] },
+        matchCard(),
+      ).verdict,
+    ).toHaveLength(2);
+  });
+
+  it('refuses a right ref on the left, and says which side it is on', () => {
+    expect(() =>
+      validateJudgment(queue, { card_id: 'c', verdict: [['right-1', 'right-2']] }, matchCard()),
+    ).toThrow(/"right-1" is on the right of this card and cannot be placed/);
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: [['left-1', 'left-2']] }, matchCard())).toThrow(
+      /"left-2" is on the left of this card and cannot be a target/,
+    );
+  });
+
+  it('refuses a ref from another card', () => {
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: [['left-9', 'right-1']] }, matchCard())).toThrow(
+      /"left-9" is not an item on this card/,
+    );
+  });
+
+  it('refuses the same left item placed twice', () => {
+    expect(() =>
+      validateJudgment(
+        queue,
+        { card_id: 'c', verdict: [['left-1', 'right-1'], ['left-1', 'right-2']] },
+        matchCard(),
+      ),
+    ).toThrow(/"left-1" is placed twice/);
+  });
+});
+
+describe('feedback across the modes (plan-modes §2.8)', () => {
+  it('on_reject requires nothing where there is no reject', () => {
+    const queue = makeQueue({ mode: 'choose', feedback: 'on_reject', options: EMOTIONS });
+    expect(validateJudgment(queue, { card_id: 'c', verdict: 'happy' }, { options: null, items: [] })).toEqual({
+      verdict: 'happy',
+      note: null,
+    });
+  });
+
+  it('required still means every judgment carries a note, skips included', () => {
+    const queue = makeQueue({ mode: 'select', feedback: 'required', options: BEATS });
+    expect(() => validateJudgment(queue, { card_id: 'c', verdict: [] }, { options: null, items: [] })).toThrow(
+      /a note is required/,
+    );
   });
 });

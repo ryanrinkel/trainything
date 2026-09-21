@@ -8,9 +8,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { defineCommand, runMain } from 'citty';
 import { connect, OwnerClient, type ClientOptions } from './client.js';
-import { buildFieldMap, parseCount, parseSortSpec } from './cli/args.js';
+import {
+  buildFieldMap,
+  parseCount,
+  parseInlineOptions,
+  parseMode,
+  parseOptionsJson,
+  parseSortSpec,
+} from './cli/args.js';
 import { parseManifest } from './core/ingest/manifest.js';
 import {
+  MODES,
   RESULT_FORMATS,
   type AddCardsRequest,
   type QueueConfigInput,
@@ -169,7 +177,12 @@ const create = defineCommand({
     title: { type: 'string', description: 'Queue title (shown to reviewers)' },
     prompt: { type: 'string', description: 'The question asked on every card ("Is this really Holmes speaking?")' },
     intro: { type: 'string', description: 'Markdown intro: a file path or the text itself' },
-    mode: { type: 'string', description: 'single | pair' },
+    mode: { type: 'string', description: `${MODES.join(' | ')}` },
+    options: {
+      type: 'string',
+      description:
+        'choose/select: the answers, as "happy:Happy,angry:Angry" or a path to a JSON array of {id,label,hint?}',
+    },
     feedback: { type: 'string', description: 'off | optional | on_reject | required' },
     identity: { type: 'string', description: 'name_email | anonymous' },
     order: { type: 'string', description: 'coverage | fixed' },
@@ -203,6 +216,14 @@ const create = defineCommand({
         intro = existsSync(args.intro) ? readFileSync(args.intro, 'utf8') : args.intro;
       }
 
+      // `--options` takes a file when the value names one, else the inline list.
+      const options =
+        args.options === undefined || args.options === ''
+          ? undefined
+          : existsSync(args.options)
+            ? parseOptionsJson(readFileSync(args.options, 'utf8'), args.options)
+            : parseInlineOptions(args.options);
+
       const completion: { min_reviews_per_card?: number; deadline?: string } = {};
       const minReviews = args['min-reviews'];
       if (minReviews) completion.min_reviews_per_card = parseCount(minReviews, '--min-reviews');
@@ -214,7 +235,8 @@ const create = defineCommand({
         ...(args.prompt ? { prompt: args.prompt } : {}),
         ...(args.target ? { target: parseCount(args.target, '--target') } : {}),
         ...(args.slug ? { slug: args.slug } : {}),
-        ...(args.mode ? { mode: args.mode as 'single' | 'pair' } : {}),
+        ...(args.mode ? { mode: parseMode(args.mode) } : {}),
+        ...(options !== undefined ? { options } : {}),
         ...(args.feedback ? { feedback: args.feedback as 'off' | 'optional' | 'on_reject' | 'required' } : {}),
         ...(args.identity ? { identity: args.identity as 'name_email' | 'anonymous' } : {}),
         ...(args.order ? { order: args.order as 'coverage' | 'fixed' } : {}),
@@ -230,6 +252,14 @@ const create = defineCommand({
       // The slug is the queue's name from here on; the id is plumbing (--json has it).
       out(res.queue.share_token ?? res.queue_id);
       if (res.queue.prompt !== null) out(`prompt: ${res.queue.prompt}`);
+      if (res.queue.options !== null) {
+        out(`options: ${res.queue.options.map((o) => `${o.id} (${o.label})`).join(', ')}`);
+      }
+      // `on_reject` has nothing to hang on where there is no reject, so say it
+      // once, here, rather than letting the owner wonder why nobody was asked.
+      if (res.queue.feedback === 'on_reject' && res.queue.mode !== 'single') {
+        warn(`note: feedback on_reject behaves as optional in ${res.queue.mode} mode — there is no reject to ask about`);
+      }
       out(`local: ${res.local_url}`);
       if (res.share_url !== null) out(`share: ${res.share_url}`);
     });
@@ -339,6 +369,7 @@ const add = defineCommand({
         src: args.src,
         ref: args.ref,
         prompt: args.prompt,
+        label: args.label,
         kind: args.kind,
         meta: args.meta,
         a: args.a,

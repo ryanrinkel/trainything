@@ -12,7 +12,18 @@
  * is a dot-path into the record (`.line`, `.meta.chain_id`, `.turns[0].text`),
  * anything else is a template whose `{a.b}` placeholders are filled in.
  */
-import { ITEM_KINDS, type FieldMap, type ItemKind, type ItemMap, type SortSpec } from '../core/model.js';
+import { z } from 'zod';
+import {
+  ITEM_KINDS,
+  MODES,
+  OptionSchema,
+  type FieldMap,
+  type ItemKind,
+  type ItemMap,
+  type Mode,
+  type Option,
+  type SortSpec,
+} from '../core/model.js';
 
 // ---------------------------------------------------------------------------
 // --sort
@@ -58,6 +69,83 @@ export function parseCount(value: string, flag: string): number {
     throw new Error(`invalid ${flag}: ${value} (want a positive whole number)`);
   }
   return n;
+}
+
+// ---------------------------------------------------------------------------
+// --mode / --options
+// ---------------------------------------------------------------------------
+
+export function parseMode(value: string): Mode {
+  if (!(MODES as readonly string[]).includes(value)) {
+    throw new Error(`invalid --mode: ${value} (want one of ${MODES.join(', ')})`);
+  }
+  return value as Mode;
+}
+
+/** `Happy` -> `happy`; `Very sure` -> `very-sure`. Only used to fill in an omitted id. */
+function idFromLabel(label: string): string {
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+/**
+ * `--options "happy:Happy,angry:Angry"` — the inline form. `id:Label` is the
+ * shape to reach for; a bare word is both, so `--options "yes,no,maybe"` works
+ * for the common case where the id and the label are the same word.
+ *
+ * A label may contain spaces and punctuation; only the first colon splits, so
+ * `smug:Smug, or pleased with himself` keeps its comma-free label intact — but
+ * a label with a comma in it belongs in the file form.
+ */
+export function parseInlineOptions(value: string): Option[] {
+  const options: Option[] = [];
+  for (const part of value.split(',')) {
+    const raw = part.trim();
+    if (raw === '') continue;
+    const colon = raw.indexOf(':');
+    const id = (colon === -1 ? idFromLabel(raw) : raw.slice(0, colon).trim()).toLowerCase();
+    const label = colon === -1 ? raw : raw.slice(colon + 1).trim();
+    if (label === '') throw new Error(`invalid --options: "${raw}" has no label after the colon`);
+    const parsed = OptionSchema.safeParse({ id, label });
+    if (!parsed.success) {
+      throw new Error(`invalid --options: "${raw}" — ${parsed.error.issues[0]?.message ?? 'not a valid option'}`);
+    }
+    options.push(parsed.data);
+  }
+  if (options.length < 2) {
+    throw new Error(`invalid --options: "${value}" names ${options.length} option(s); at least 2 are needed`);
+  }
+  return options;
+}
+
+/** `--options FILE` — a JSON array of `{id, label, hint?}`. */
+export function parseOptionsJson(text: string, where: string): Option[] {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`invalid --options file ${where}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  // A file holding {"options": [...]} is a friendly thing to write by hand.
+  const array =
+    Array.isArray(doc)
+      ? doc
+      : typeof doc === 'object' && doc !== null && Array.isArray((doc as { options?: unknown }).options)
+        ? (doc as { options: unknown[] }).options
+        : undefined;
+  if (array === undefined) {
+    throw new Error(`invalid --options file ${where}: expected a JSON array of {id, label, hint?}`);
+  }
+  const parsed = z.array(OptionSchema).min(2).max(12).safeParse(array);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const at = issue === undefined ? '' : ` at ${issue.path.join('.') || 'the list'}`;
+    throw new Error(`invalid --options file ${where}${at}: ${issue?.message ?? 'not a valid option list'}`);
+  }
+  return parsed.data;
 }
 
 // ---------------------------------------------------------------------------

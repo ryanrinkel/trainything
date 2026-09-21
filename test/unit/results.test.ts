@@ -11,7 +11,14 @@ import {
   toPreferences,
 } from '../../src/core/results/index.js';
 import type { ResultsDocument } from '../../src/core/model.js';
-import { fixtureItemSrc, pairFixture, singleFixture } from '../helpers/fixture-queue.js';
+import {
+  chooseFixture,
+  fixtureItemSrc,
+  matchFixture,
+  pairFixture,
+  selectFixture,
+  singleFixture,
+} from '../helpers/fixture-queue.js';
 
 const GOLDEN_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'golden');
 const UPDATE = process.env['UPDATE_GOLDEN'] === '1';
@@ -35,6 +42,18 @@ function singleDoc(): ResultsDocument {
 function pairDoc(): ResultsDocument {
   const f = pairFixture();
   return buildResults({ ...f, itemSrc: fixtureItemSrc });
+}
+
+function chooseDoc(): ResultsDocument {
+  return buildResults({ ...chooseFixture(), itemSrc: fixtureItemSrc });
+}
+
+function selectDoc(): ResultsDocument {
+  return buildResults({ ...selectFixture(), itemSrc: fixtureItemSrc });
+}
+
+function matchDoc(): ResultsDocument {
+  return buildResults({ ...matchFixture(), itemSrc: fixtureItemSrc });
 }
 
 describe('golden files', () => {
@@ -64,6 +83,32 @@ describe('golden files', () => {
       renderResults(pairDoc(), 'preferences', { includeContested: true }).body,
     );
   });
+
+  // plan-modes §7: one golden per new mode, so a change to a verdict shape or
+  // a distribution shows up as a diff rather than as a surprise downstream.
+  it('choose-results.json', () => {
+    expectGolden('choose-results.json', renderResults(chooseDoc(), 'json').body);
+  });
+
+  it('labels-choose.jsonl', () => {
+    expectGolden('labels-choose.jsonl', renderResults(chooseDoc(), 'labels').body);
+  });
+
+  it('labels-select.jsonl', () => {
+    expectGolden('labels-select.jsonl', renderResults(selectDoc(), 'labels').body);
+  });
+
+  it('labels-match.jsonl', () => {
+    expectGolden('labels-match.jsonl', renderResults(matchDoc(), 'labels').body);
+  });
+
+  it('summary-choose.md', () => {
+    expectGolden('summary-choose.md', renderResults(chooseDoc(), 'summary').body);
+  });
+
+  it('summary-match.md', () => {
+    expectGolden('summary-match.md', renderResults(matchDoc(), 'summary').body);
+  });
 });
 
 describe('buildResults', () => {
@@ -81,6 +126,7 @@ describe('buildResults', () => {
       identity: 'name_email',
       order: 'coverage',
       completion: { min_reviews_per_card: 2 },
+      options: null,
       prompt: null,
       target: null,
       status: 'closed',
@@ -88,6 +134,13 @@ describe('buildResults', () => {
       closed_at: '2026-09-09T12:00:00.000Z',
       project: 'vn-sprites',
     });
+  });
+
+  it('counts consensus per option in choose, and per agreed tag in select', () => {
+    expect(chooseDoc().summary.counts).toEqual({ happy: 1, smug: 1 });
+    // b01 agreed on two tags, b03 on one; b02's consensus is empty.
+    expect(selectDoc().summary.counts).toEqual({ taunt: 1, joke: 1, promise: 1 });
+    expect(matchDoc().summary.counts).toEqual({});
   });
 
   it('carries the queue prompt and target, and echoes each card prompt as stored', () => {
@@ -147,6 +200,7 @@ describe('buildResults', () => {
       skip: 1, // s007: judged, but only skips
       a: 0,
       b: 0,
+      counts: {}, // the two-way modes tally into the five fields above
       contested: 1, // s006
       notes: 4, // judgments carrying a note
     });
@@ -173,6 +227,7 @@ describe('labels', () => {
   it('consensus verdicts', () => {
     expect(byRef.get('s001')).toEqual({
       ref: 's001',
+      label: null,
       verdict: 'accept',
       accept: 3,
       reject: 0,
@@ -188,6 +243,7 @@ describe('labels', () => {
   it('contested cards carry the flag and the notes', () => {
     expect(byRef.get('s006')).toEqual({
       ref: 's006',
+      label: null,
       verdict: 'contested',
       accept: 1,
       reject: 1,
@@ -207,6 +263,7 @@ describe('labels', () => {
     const first = labelsJsonl(singleDoc()).split('\n')[0]!;
     expect(Object.keys(JSON.parse(first))).toEqual([
       'ref',
+      'label',
       'verdict',
       'accept',
       'reject',
@@ -215,6 +272,39 @@ describe('labels', () => {
       'contested',
       'notes',
     ]);
+  });
+
+  // The counting modes swap the three yes/no tallies for `counts`, and every
+  // line carries `label` whatever the mode (plan-modes §2.5).
+  it('the counting modes carry counts instead of accept/reject/skip', () => {
+    const first = labelsJsonl(chooseDoc()).split('\n')[0]!;
+    expect(Object.keys(JSON.parse(first))).toEqual([
+      'ref',
+      'label',
+      'verdict',
+      'counts',
+      'n',
+      'contested',
+      'notes',
+    ]);
+  });
+
+  it('a select verdict is a set of ids and a match verdict is a list of pairs', () => {
+    expect(toLabels(selectDoc()).map((l) => l.verdict)).toEqual([['taunt', 'joke'], [], ['promise']]);
+    expect(toLabels(matchDoc())[0]?.verdict).toEqual([
+      ['left-1', 'right-1'],
+      ['left-2', 'right-2'],
+    ]);
+  });
+
+  it('carries the card label, which is what propose-then-verify reads back', () => {
+    const f = singleFixture();
+    const labelled = buildResults({
+      ...f,
+      cards: f.cards.map((card) => (card.ref === 's001' ? { ...card, label: 'smug' } : card)),
+      itemSrc: fixtureItemSrc,
+    });
+    expect(toLabels(labelled).find((l) => l.ref === 's001')?.label).toBe('smug');
   });
 
   it('ends with a trailing newline and no blank line', () => {

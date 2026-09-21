@@ -1,0 +1,4 @@
+{"ref":"l01","label":null,"verdict":"happy","counts":{"happy":3},"n":3,"contested":false,"notes":["reads as delight"]}
+{"ref":"l02","label":null,"verdict":"smug","counts":{"smug":2,"angry":1},"n":3,"contested":false,"notes":["pure swagger"]}
+{"ref":"l03","label":null,"verdict":"contested","counts":{"happy":1,"angry":1},"n":2,"contested":true,"notes":["defiant, not happy"]}
+{"ref":"l04","label":null,"verdict":"unjudged","counts":{},"n":0,"contested":false,"notes":[]}

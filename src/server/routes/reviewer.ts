@@ -34,7 +34,7 @@ import {
   type ReviewerProgress,
   type ReviewerQueueMeta,
 } from '../../core/model.js';
-import { nextDecision, validateJudgment } from '../../core/serving.js';
+import { nextDecision, resolveOptions, validateJudgment } from '../../core/serving.js';
 import { REVIEWER_COOKIE, requestIsHttps, reviewerCookieHeader, signReviewer, verifyReviewer } from '../cookies.js';
 import type { AppDeps } from '../deps.js';
 import { parseRange } from '../range.js';
@@ -141,13 +141,23 @@ async function toReviewerCard(
       width: item.width,
       height: item.height,
       duration_ms: item.duration_ms,
+      side: item.side,
       bytes: meta?.bytes ?? null,
       meta: item.meta,
       media_url: item.blob_sha === null ? null : `/api/r/${token}/media/${item.id}`,
     });
   }
-  // The server resolves the queue's default prompt so the SPA never has to.
-  return { id: card.id, ref: card.ref, prompt: card.prompt ?? queue.prompt, label: card.label, meta: card.meta, items };
+  // The server resolves the queue's default prompt, and the card's answer list
+  // against the queue's, so the SPA never has to.
+  return {
+    id: card.id,
+    ref: card.ref,
+    prompt: card.prompt ?? queue.prompt,
+    label: card.label,
+    options: resolveOptions(queue, card),
+    meta: card.meta,
+    items,
+  };
 }
 
 export function reviewerRoutes(deps: AppDeps): Hono {
@@ -179,6 +189,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
       total: counts.cards,
       prompt: queue.prompt,
       target: queue.target,
+      options: queue.options,
       reviewer: who,
     };
     return c.json(body);
@@ -264,8 +275,10 @@ export function reviewerRoutes(deps: AppDeps): Hono {
     if (card === undefined || card.queue_id !== queue.id) throw new NotFoundError('card', req.card_id);
 
     // Rejects closed queues, wrong-mode verdicts, and a missing note when the
-    // queue requires one; drops the note entirely when feedback is off.
-    const { verdict, note } = validateJudgment(queue, req);
+    // queue requires one; drops the note entirely when feedback is off. The
+    // card goes in too: in choose, select and match what is legal is decided by
+    // this card's own options and items.
+    const { verdict, note } = validateJudgment(queue, req, card);
 
     // A duplicate (card, reviewer) raises DuplicateJudgmentError → 409, and
     // the client fetches `next`. That is the once-per-reviewer invariant

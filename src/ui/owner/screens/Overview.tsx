@@ -17,7 +17,7 @@ import { CopyButton } from '../components/Copy.js';
 import { Qr } from '../components/Qr.js';
 import { dateTime, duration, groupDigits, percent, relativeTime } from '../format.js';
 import { cardNotes, contestedCards, groupNotes, splitLabel, type NoteSection } from '../notes.js';
-import { toReviewerCard } from '../results.js';
+import { optionLabels, toReviewerCard } from '../results.js';
 import type { QueueState } from '../useQueue.js';
 import { AddCards } from './AddCards.js';
 
@@ -198,8 +198,22 @@ export function Overview({ handle, state }: { handle: string; state: QueueState 
   const names = new Map<string, string>();
   for (const reviewer of results?.reviewers ?? []) names.set(reviewer.id, reviewer.name ?? 'anonymous');
 
-  const groups = results === null ? null : groupNotes(results.cards, queue.mode);
+  const labels = results === null ? new Map<string, string>() : optionLabels(results);
+  const groups =
+    results === null
+      ? null
+      : groupNotes(results.cards, queue.mode, labels, (queue.options ?? []).map((o) => o.id));
   const contested = results === null ? [] : contestedCards(results);
+  // choose and select answer a question; the distribution IS the answer, so it
+  // goes where accept/reject would be rather than under the notes.
+  const distribution =
+    results === null || !(queue.mode === 'choose' || queue.mode === 'select')
+      ? null
+      : (queue.options ?? []).map((option) => ({
+          option,
+          cards: results.summary.counts[option.id] ?? 0,
+        }));
+  const voted = results === null ? 0 : results.cards.filter((card) => card.summary.n > 0).length;
 
   return (
     <div className="o-stack">
@@ -268,18 +282,27 @@ export function Overview({ handle, state }: { handle: string; state: QueueState 
         <section className="o-card">
           <h2 className="o-card-title">Results</h2>
           <div className="o-stats">
-            <div className="o-stat">
-              <span className="o-stat-num">
-                {groupDigits(pair ? results.summary.a : results.summary.accept)}
-              </span>
-              <span className="o-stat-label">{pair ? 'A' : 'accept'}</span>
-            </div>
-            <div className="o-stat">
-              <span className="o-stat-num">
-                {groupDigits(pair ? results.summary.b : results.summary.reject)}
-              </span>
-              <span className="o-stat-label">{pair ? 'B' : 'reject'}</span>
-            </div>
+            {queue.mode === 'single' || queue.mode === 'pair' ? (
+              <>
+                <div className="o-stat">
+                  <span className="o-stat-num">
+                    {groupDigits(pair ? results.summary.a : results.summary.accept)}
+                  </span>
+                  <span className="o-stat-label">{pair ? 'A' : 'accept'}</span>
+                </div>
+                <div className="o-stat">
+                  <span className="o-stat-num">
+                    {groupDigits(pair ? results.summary.b : results.summary.reject)}
+                  </span>
+                  <span className="o-stat-label">{pair ? 'B' : 'reject'}</span>
+                </div>
+              </>
+            ) : (
+              <div className="o-stat">
+                <span className="o-stat-num">{groupDigits(results.summary.judged)}</span>
+                <span className="o-stat-label">judged</span>
+              </div>
+            )}
             <div className="o-stat">
               <span className="o-stat-num">{groupDigits(results.summary.skip)}</span>
               <span className="o-stat-label">skip</span>
@@ -295,6 +318,32 @@ export function Overview({ handle, state }: { handle: string; state: QueueState 
               <span className="o-stat-label">notes</span>
             </div>
           </div>
+
+          {distribution === null ? null : (
+            <table className="o-dist">
+              <caption>{`Answers · ${groupDigits(voted)} ${voted === 1 ? 'card' : 'cards'} with a verdict`}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Answer</th>
+                  <th scope="col">id</th>
+                  <th scope="col">Cards</th>
+                  <th scope="col">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {distribution.map((row) => (
+                  <tr key={row.option.id}>
+                    <th scope="row">{row.option.label}</th>
+                    <td className="o-ref">{row.option.id}</td>
+                    <td>{groupDigits(row.cards)}</td>
+                    <td>
+                      <Bar part={row.cards} whole={voted} label={`${row.option.label} share`} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
 
           {groups.total === 0 && contested.length === 0 ? (
             <p className="muted">No notes and no disagreement yet.</p>
@@ -316,7 +365,7 @@ export function Overview({ handle, state }: { handle: string; state: QueueState 
                       {(card.prompt ?? queue.prompt) === null ? null : (
                         <p className="muted">{card.prompt ?? queue.prompt}</p>
                       )}
-                      <p className="o-split">{splitLabel(card, queue.mode)}</p>
+                      <p className="o-split">{splitLabel(card, queue.mode, labels)}</p>
                       <ul className="o-note-list">
                         {cardNotes(card).map((note, index) => (
                           <li key={index}>
@@ -335,6 +384,9 @@ export function Overview({ handle, state }: { handle: string; state: QueueState 
           )}
 
           <Notes section={groups.positive} names={names} />
+          {groups.extra.map((section) => (
+            <Notes section={section} names={names} key={section.key} />
+          ))}
           <Notes section={groups.skip} names={names} />
         </section>
       )}
