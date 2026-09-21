@@ -3,7 +3,8 @@
  * `:memory:`, a real blob store in a temp directory, a fake tunnel, and the
  * real fixtures under test/fixtures.
  */
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,10 +15,15 @@ import type {
   AddCardsResponse,
   CreateQueueResponse,
   Item,
+  JoinResponse,
+  NextResponse,
+  PatchQueueResponse,
   Queue,
   QueueListEntry,
   QueueStatusResponse,
+  ReopenResponse,
   ResultsDocument,
+  ReviewerQueueMeta,
   ShareResponse,
   Verdict,
 } from '../../src/core/model.js';
@@ -26,6 +32,10 @@ import { DiskBlobStore } from '../../src/infra/disk-blobs.js';
 import { SqliteStore } from '../../src/infra/sqlite-store.js';
 import { createApp } from '../../src/server/app.js';
 import { FakeTunnel } from '../helpers/fake-tunnel.js';
+import { hasPythonZipfile, readZipEntries } from '../helpers/zip-reader.js';
+
+/** A reader nobody here wrote; absent on a machine without python3. */
+const PYTHON = hasPythonZipfile();
 
 const TOKEN = 'owner-token-for-tests';
 const LOCAL_URL = 'http://127.0.0.1:4747';
@@ -85,6 +95,21 @@ describe('owner routes', () => {
 
   const addPaths = async (id: string, paths: string[]): Promise<Response> =>
     post(`/api/queues/${id}/cards`, { paths, cwd: FIXTURES });
+
+  const patch = (pathname: string, body: unknown): Promise<Response> =>
+    req(pathname, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  /** A real reviewer with a real cookie, for the routes that need one. */
+  const joinAs = async (token: string, name: string): Promise<string> => {
+    const res = await app.request(`/api/r/${token}/join`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, email: `${name}@example.com` }),
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as JoinResponse).reviewer.id).toBeTruthy();
+    return (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  };
 
   const judge = async (queueId: string, cardId: string, reviewerId: string, verdict: Verdict): Promise<void> => {
     await store.upsertReviewer({
@@ -249,6 +274,28 @@ describe('owner routes', () => {
     expect(listed[0]?.progress.done).toBe(true);
     const status = (await (await req(`/api/queues/${queue_id}/status`)).json()) as QueueStatusResponse;
     expect(status.reason).toBe('min_reviews');
+  });
+
+  it('reports contested cards and the last activity in the list', async () => {
+    const { queue_id } = await createQueue();
+    await addPaths(queue_id, ['sprites']);
+
+    const before = (await (await req('/api/queues')).json()) as QueueListEntry[];
+    expect(before[0]?.progress).toEqual({ cards: 12, judged: 0, reviewers: 0, contested: 0, done: false });
+    expect(before[0]?.last_activity_at, 'nobody has arrived yet').toBeNull();
+
+    const cards = await store.cardsForQueue(queue_id);
+    await judge(queue_id, cards[0]?.id ?? '', 'rv_ana', 'accept');
+    await judge(queue_id, cards[0]?.id ?? '', 'rv_bo', 'reject');
+
+    const judged = (await (await req('/api/queues')).json()) as QueueListEntry[];
+    expect(judged[0]?.progress).toMatchObject({ judged: 1, reviewers: 2, contested: 1 });
+    expect(judged[0]?.last_activity_at).toBe('2026-09-09T10:01:00.000Z');
+
+    // A reviewer who comes back and judges nothing is still activity.
+    await store.touchReviewer('rv_ana', '2026-09-09T11:30:00.000Z');
+    const visited = (await (await req('/api/queues')).json()) as QueueListEntry[];
+    expect(visited[0]?.last_activity_at).toBe('2026-09-09T11:30:00.000Z');
   });
 
   it('gets one queue with its urls', async () => {
@@ -478,6 +525,35 @@ describe('owner routes', () => {
     expect(second.closed_at).toBe(first.closed_at);
   });
 
+  it('reopens a closed queue: cards are served again and can be added again', async () => {
+    const created = await createQueue();
+    const id = created.queue_id;
+    const token = created.queue.share_token ?? '';
+    await addPaths(id, ['sprites']);
+    const cookie = await joinAs(token, 'ana');
+    const next = async (): Promise<NextResponse> =>
+      (await (await app.request(`/api/r/${token}/next`, { headers: { Cookie: cookie } })).json()) as NextResponse;
+
+    expect((await next()).done).toBe(false);
+
+    const closed = (await (await post(`/api/queues/${id}/close`)).json()) as { closed_at: string; queue: Queue };
+    expect(closed.closed_at).toBeTruthy();
+    // The row travels with it now, so the dashboard can re-render (plan §12 D2).
+    expect(closed.queue).toMatchObject({ id, status: 'closed', closed_at: closed.closed_at });
+    expect(await next()).toMatchObject({ done: true, reason: 'closed' });
+    expect((await addPaths(id, ['sprites'])).status).toBe(400);
+
+    const reopened = (await (await post(`/api/queues/${id}/reopen`)).json()) as ReopenResponse;
+    expect(reopened.queue).toMatchObject({ id, status: 'open', closed_at: null });
+    expect((await next()).done).toBe(false);
+    expect((await addPaths(id, ['sprites'])).status).toBe(200);
+
+    // Idempotent, and it 404s a queue that is not there.
+    const again = (await (await post(`/api/queues/${id}/reopen`)).json()) as ReopenResponse;
+    expect(again.queue).toMatchObject({ status: 'open', closed_at: null });
+    expect((await post('/api/queues/q_nope/reopen')).status).toBe(404);
+  });
+
   // --- results -------------------------------------------------------------
 
   const localDoc = async (queueId: string, relative: boolean): Promise<ResultsDocument> => {
@@ -618,6 +694,241 @@ describe('owner routes', () => {
     const res = await req(`/api/queues/${queue_id}/results?format=csv`);
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: string }).toMatchObject({ error: expect.stringContaining('csv') });
+  });
+
+  it('names a downloaded file after the link, only when download is asked for', async () => {
+    const { queue_id } = await createQueue({ slug: 'jarvis-visualizer' });
+    await addPaths(queue_id, ['sprites']);
+
+    const plain = await req(`/api/queues/${queue_id}/results?format=labels`);
+    expect(plain.headers.get('content-disposition'), 'the CLI reads this body').toBeNull();
+
+    for (const [format, filename] of [
+      ['json', 'results.json'],
+      ['labels', 'labels.jsonl'],
+      ['preferences', 'preferences.jsonl'],
+      ['summary', 'summary.md'],
+    ] as const) {
+      const res = await req(`/api/queues/${queue_id}/results?format=${format}&download=1`);
+      expect(res.status, format).toBe(200);
+      expect(res.headers.get('content-disposition'), format).toBe(
+        `attachment; filename="jarvis-visualizer-${filename}"`,
+      );
+    }
+
+    // Writing to --out answers with the path, so there is nothing to attach.
+    const outFile = path.join(dir, 'out', 'results.json');
+    const written = await req(
+      `/api/queues/${queue_id}/results?download=1&out=${encodeURIComponent(outFile)}`,
+    );
+    expect(written.headers.get('content-disposition')).toBeNull();
+    expect((await written.json()) as { path: string }).toMatchObject({ path: outFile });
+  });
+
+  it('bundles results.json and every referenced blob into one zip', async () => {
+    const created = await createQueue();
+    const id = created.queue_id;
+    // Twice: 24 cards over the same 12 images, so the zip must deduplicate.
+    await addPaths(id, ['sprites']);
+    await addPaths(id, ['sprites']);
+    const cards = await store.cardsForQueue(id);
+    await judge(id, cards[0]?.id ?? '', 'rv_ana', 'reject');
+
+    const res = await req(`/api/queues/${id}/results/bundle.zip`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/zip');
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="batch-07-sprites-results.zip"');
+
+    const zip = Buffer.from(await res.arrayBuffer());
+    const entries = readZipEntries(zip);
+    expect(entries.map((e) => e.name)[0]).toBe('results.json');
+    expect(entries).toHaveLength(13);
+
+    // The document is exactly what `--out` writes: relative blob srcs…
+    const doc = JSON.parse(entries[0]?.body.toString('utf8') ?? '') as ResultsDocument;
+    expect(doc.summary).toMatchObject({ cards: 24, reject: 1 });
+    const names = new Set(entries.map((e) => e.name));
+    for (const card of doc.cards) {
+      for (const item of card.items) {
+        expect(item.src).toMatch(/^blobs\/[0-9a-f]{64}\.png$/);
+        expect(names.has(item.src ?? ''), item.src ?? '').toBe(true);
+      }
+    }
+
+    // …and the bytes behind each one are the blob's own.
+    const sha = cards[0]?.items[0]?.blob_sha ?? '';
+    const stored = await blobs.read(sha);
+    const entry = entries.find((e) => e.name === `blobs/${sha}.png`);
+    expect(new Uint8Array(entry?.body ?? Buffer.alloc(0))).toEqual(stored);
+
+    expect((await req('/api/queues/q_nope/results/bundle.zip')).status).toBe(404);
+  });
+
+  it.skipIf(!PYTHON)('writes a bundle python can open', async () => {
+    const { queue_id } = await createQueue();
+    await addPaths(queue_id, ['sprites']);
+    const res = await req(`/api/queues/${queue_id}/results/bundle.zip`);
+    const file = path.join(dir, 'bundle.zip');
+    await writeFile(file, Buffer.from(await res.arrayBuffer()));
+
+    execFileSync('python3', ['-m', 'zipfile', '-t', file], { stdio: 'pipe' });
+    execFileSync('python3', ['-m', 'zipfile', '-e', file, path.join(dir, 'unzipped')], { stdio: 'pipe' });
+
+    const doc = JSON.parse(await readFile(path.join(dir, 'unzipped', 'results.json'), 'utf8')) as ResultsDocument;
+    expect(doc.summary.cards).toBe(12);
+    expect(await readdir(path.join(dir, 'unzipped', 'blobs'))).toHaveLength(12);
+    const src = doc.cards[0]?.items[0]?.src ?? '';
+    expect(new Uint8Array(await readFile(path.join(dir, 'unzipped', src)))).toEqual(
+      new Uint8Array(await readFile(path.join(FIXTURES, 'sprites', 's001.png'))),
+    );
+  });
+
+  // --- patch ---------------------------------------------------------------
+
+  it('patches every setting the dashboard offers', async () => {
+    const created = await createQueue({ intro: 'Old intro.', prompt: 'Old?', target: 10 });
+    const id = created.queue_id;
+
+    const res = await patch(`/api/queues/${id}`, {
+      title: 'Batch 08 sprites',
+      intro: 'Reject anything off-model.',
+      prompt: 'Does the hair match the reference?',
+      feedback: 'required',
+      identity: 'anonymous',
+      target: 20,
+      completion: { min_reviews_per_card: 3, deadline: '2026-10-01T00:00:00.000Z' },
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as PatchQueueResponse;
+    expect(body.queue).toMatchObject({
+      id,
+      title: 'Batch 08 sprites',
+      intro: 'Reject anything off-model.',
+      prompt: 'Does the hair match the reference?',
+      feedback: 'required',
+      identity: 'anonymous',
+      target: 20,
+      completion: { min_reviews_per_card: 3, deadline: '2026-10-01T00:00:00.000Z' },
+    });
+    expect(body.link_changed).toBe(false);
+    expect(body.local_url).toBe(`${LOCAL_URL}/r/batch-07-sprites`);
+    expect(body.share_url).toBeNull();
+    // The row, not just the echo.
+    expect(await store.getQueue(id)).toMatchObject({ title: 'Batch 08 sprites', target: 20 });
+
+    // null clears the nullable ones; `{}` clears both thresholds.
+    const cleared = (await (
+      await patch(`/api/queues/${id}`, { intro: null, prompt: null, target: null, completion: {} })
+    ).json()) as PatchQueueResponse;
+    expect(cleared.queue).toMatchObject({ intro: null, prompt: null, target: null, completion: {} });
+
+    // An empty patch is a 200 no-op.
+    const noop = (await (await patch(`/api/queues/${id}`, {})).json()) as PatchQueueResponse;
+    expect(noop.queue).toEqual(cleared.queue);
+    expect(noop.link_changed).toBe(false);
+  });
+
+  it('400s status, public, project, any other unknown key, and a bad value', async () => {
+    const { queue_id } = await createQueue();
+    for (const body of [{ status: 'closed' }, { public: true }, { project: 'other' }, { colour: 'red' }]) {
+      const res = await patch(`/api/queues/${queue_id}`, body);
+      const key = Object.keys(body)[0] ?? '';
+      expect(res.status, key).toBe(400);
+      // The message has to name the key, or nobody can fix the request.
+      expect(((await res.json()) as { error: string }).error, key).toContain(key);
+    }
+
+    for (const body of [{ title: '' }, { target: 0 }, { prompt: '   ' }, { feedback: 'sometimes' }, { completion: { nope: 1 } }]) {
+      const res = await patch(`/api/queues/${queue_id}`, body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it('locks mode and order once the queue has cards', async () => {
+    const created = await createQueue();
+    const id = created.queue_id;
+
+    // No cards: the queue has no judgments to reinterpret.
+    const allowed = (await (await patch(`/api/queues/${id}`, { mode: 'pair', order: 'fixed' })).json()) as PatchQueueResponse;
+    expect(allowed.queue).toMatchObject({ mode: 'pair', order: 'fixed' });
+
+    await post(`/api/queues/${id}/cards`, {
+      cards: [{ ref: 'p01', items: [{ kind: 'text', text: 'A', ref: 'a' }, { kind: 'text', text: 'B', ref: 'b' }] }],
+    });
+
+    for (const body of [{ mode: 'single' }, { order: 'coverage' }, { mode: 'single', order: 'coverage' }]) {
+      const res = await patch(`/api/queues/${id}`, body);
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      const { error } = (await res.json()) as { error: string };
+      expect(error).toContain('1 card');
+      expect(error).toContain('locked once cards exist');
+    }
+
+    // Setting them to what they already are changes nothing, so it is allowed.
+    const same = await patch(`/api/queues/${id}`, { mode: 'pair', order: 'fixed', title: 'Still pair' });
+    expect(same.status).toBe(200);
+    expect(((await same.json()) as PatchQueueResponse).queue).toMatchObject({ mode: 'pair', title: 'Still pair' });
+  });
+
+  it('renames the link, kills the old path, and moves the public url with it', async () => {
+    const created = await createQueue({ slug: 'jarvis-visualizer' });
+    const id = created.queue_id;
+    await post(`/api/queues/${id}/share`);
+    expect((await store.getQueue(id))?.public_url).toBe('https://fake.trycloudflare.com/r/jarvis-visualizer');
+
+    const body = (await (await patch(`/api/queues/${id}`, { slug: 'Emotion Clips' })).json()) as PatchQueueResponse;
+    expect(body.link_changed).toBe(true);
+    expect(body.queue.share_token).toBe('emotion-clips');
+    expect(body.local_url).toBe(`${LOCAL_URL}/r/emotion-clips`);
+    expect(body.share_url).toBe('https://fake.trycloudflare.com/r/emotion-clips');
+    expect((await store.getQueue(id))?.public_url).toBe('https://fake.trycloudflare.com/r/emotion-clips');
+
+    expect((await app.request('/api/r/jarvis-visualizer')).status).toBe(404);
+    expect((await app.request('/api/r/emotion-clips')).status).toBe(200);
+    expect((await req('/api/queues/emotion-clips/status')).status).toBe(200);
+
+    // A rename to the name it already has is not a change…
+    const same = (await (await patch('/api/queues/emotion-clips', { slug: 'emotion-clips' })).json()) as PatchQueueResponse;
+    expect(same.link_changed).toBe(false);
+    // …and `share` does not blame the tunnel for the rename we just did.
+    const shared = (await (await post('/api/queues/emotion-clips/share')).json()) as ShareResponse;
+    expect(shared).toEqual({ share_url: 'https://fake.trycloudflare.com/r/emotion-clips', changed: false });
+
+    // `random` mints a token, like `share --slug random`.
+    const random = (await (await patch('/api/queues/emotion-clips', { slug: 'random' })).json()) as PatchQueueResponse;
+    expect(random.link_changed).toBe(true);
+    expect(random.queue.share_token).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  });
+
+  it('409s a link name another queue holds and 404s an unknown queue', async () => {
+    const created = await createQueue({ slug: 'jarvis-visualizer' });
+    await createQueue({ slug: 'taken-name' });
+
+    const clash = await patch(`/api/queues/${created.queue_id}`, { slug: 'taken-name' });
+    expect(clash.status).toBe(409);
+    expect(((await clash.json()) as { error: string }).error).toContain('taken-name');
+    // Nothing moved.
+    expect((await store.getQueue(created.queue_id))?.share_token).toBe('jarvis-visualizer');
+
+    expect((await patch(`/api/queues/${created.queue_id}`, { slug: 'ab' })).status).toBe(400);
+    expect((await patch('/api/queues/q_nope', { title: 'Nope' })).status).toBe(404);
+  });
+
+  it('shows the reviewer the edited title, intro and prompt immediately', async () => {
+    const created = await createQueue({ prompt: 'Old?' });
+    const token = created.queue.share_token ?? '';
+    await patch(`/api/queues/${created.queue_id}`, {
+      title: 'Batch 08 sprites',
+      intro: 'Reject anything off-model.',
+      prompt: 'Does the hair match the reference?',
+    });
+
+    const meta = (await (await app.request(`/api/r/${token}`)).json()) as ReviewerQueueMeta;
+    expect(meta).toMatchObject({
+      title: 'Batch 08 sprites',
+      intro: 'Reject anything off-model.',
+      prompt: 'Does the hair match the reference?',
+    });
   });
 
   // --- blobs ---------------------------------------------------------------

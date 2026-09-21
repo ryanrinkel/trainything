@@ -368,8 +368,10 @@ export interface QueueListEntry {
   title: string;
   project: string;
   status: QueueStatus;
-  progress: { cards: number; judged: number; reviewers: number; done: boolean };
+  progress: { cards: number; judged: number; reviewers: number; contested: number; done: boolean };
   created_at: string;
+  /** latest judgment or reviewer visit, or null when nobody has arrived yet (plan §12 D1) */
+  last_activity_at: string | null;
 }
 
 export interface CreateQueueResponse {
@@ -383,6 +385,58 @@ export interface ShareResponse {
   share_url: string;
   /** true when a previously issued public URL is no longer valid */
   changed: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Owner dashboard (plan §12): the fourth client over the same HTTP API.
+// ---------------------------------------------------------------------------
+
+/**
+ * Body of `PATCH /api/queues/:id` (plan §12 D2). Every field is optional and
+ * only the fields present are changed; `null` clears a nullable one. `mode`
+ * and `order` are accepted only while the queue has no cards (409 otherwise:
+ * changing them mid-review would corrupt the data). `status` never travels
+ * here — `close` and `reopen` own it.
+ */
+export const QueuePatchSchema = z
+  .object({
+    title: z.string().trim().min(1).optional(),
+    intro: z.string().nullable().optional(),
+    prompt: z.string().trim().min(1).nullable().optional(),
+    feedback: z.enum(FEEDBACKS).optional(),
+    identity: z.enum(IDENTITIES).optional(),
+    target: z.number().int().positive().nullable().optional(),
+    completion: CompletionSchema.optional(),
+    /** Renames the link (same rules as `share --slug`); the old path stops resolving. */
+    slug: z.string().trim().min(1).optional(),
+    mode: z.enum(MODES).optional(),
+    order: z.enum(ORDERS).optional(),
+  })
+  .strict();
+export type QueuePatch = z.infer<typeof QueuePatchSchema>;
+
+/** What the store changes on a PATCH — the settings, never the link or the status. */
+export type QueueUpdate = Partial<
+  Pick<Queue, 'title' | 'intro' | 'prompt' | 'feedback' | 'identity' | 'target' | 'completion' | 'mode' | 'order'>
+>;
+
+export interface PatchQueueResponse {
+  queue: Queue;
+  local_url: string;
+  share_url: string | null;
+  /** true when the slug changed, so the review link handed out before is dead */
+  link_changed: boolean;
+}
+
+/** `POST /api/queues/:id/reopen` and `POST /api/queues/:id/close` both answer with the row. */
+export interface ReopenResponse {
+  queue: Queue;
+}
+
+/** `POST /api/owner/session`: the owner cookie was set; nothing secret in the body. */
+export interface OwnerSessionResponse {
+  ok: true;
+  expires_at: string;
 }
 
 // ---------------------------------------------------------------------------

@@ -83,8 +83,9 @@ describe('createApp', () => {
         title: 'Batch 07',
         project: 'sprites',
         status: 'open',
-        progress: { cards: 0, judged: 0, reviewers: 0, done: false },
+        progress: { cards: 0, judged: 0, reviewers: 0, contested: 0, done: false },
         created_at: '2026-09-09T12:00:00.000Z',
+        last_activity_at: null,
       },
     ]);
   });

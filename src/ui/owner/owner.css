@@ -1,0 +1,916 @@
+/*
+ * Owner dashboard styles (plan §12).
+ *
+ * The tokens, buttons, media and markdown styles come from the reviewer's
+ * styles.css, which this file is loaded after: the two surfaces are one
+ * product, and the dashboard only adds the layout the reviewer never needs —
+ * a top bar, a content column, cards, tables and a drop zone.
+ *
+ * Rules of the house, same as next door: mobile-first, both colour schemes
+ * from prefers-color-scheme, classes rather than inline styles, and every
+ * screen usable at 400px. Tables become stacked rows below 600px.
+ */
+
+.o-app {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.o-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 14px;
+}
+
+.o-brand {
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.o-crumb-sep {
+  color: var(--muted);
+}
+
+.o-crumb {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ the column */
+
+.o-main {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 20px 16px calc(40px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.o-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.o-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.o-sub {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.o-empty {
+  gap: 10px;
+  text-align: left;
+}
+
+.o-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.o-error {
+  margin: 0;
+  color: var(--reject);
+  font-size: 14px;
+}
+
+.o-errors,
+.o-warnings {
+  margin: 0;
+  padding-left: 1.1em;
+  font-size: 14px;
+}
+
+.o-errors {
+  color: var(--reject);
+}
+
+.o-warnings {
+  color: var(--muted);
+}
+
+.o-status {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.o-num {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.o-ref,
+.o-row-slug,
+.o-link {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.o-contested {
+  color: var(--reject);
+}
+
+.o-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.o-btn-small {
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.o-refresh {
+  align-self: flex-start;
+}
+
+/* ------------------------------------------------------------- the pills */
+
+.o-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.o-pill-open {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.o-pill-done,
+.o-pill-accept,
+.o-pill-a {
+  color: var(--accept);
+  border-color: color-mix(in srgb, var(--accept) 45%, transparent);
+}
+
+.o-pill-reject,
+.o-pill-b,
+.o-pill-contested {
+  color: var(--reject);
+  border-color: color-mix(in srgb, var(--reject) 45%, transparent);
+}
+
+.o-pill-closed,
+.o-pill-skip,
+.o-pill-none {
+  color: var(--muted);
+}
+
+.o-badge {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--reject);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- the bar */
+
+.o-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.o-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* -------------------------------------------------------- the queue list */
+
+.o-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.o-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.o-row-slug {
+  color: var(--link);
+}
+
+.o-row-title {
+  font-weight: 600;
+  min-width: 0;
+}
+
+.o-row-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.o-row-progress {
+  flex: 0 1 14rem;
+  min-width: 8rem;
+}
+
+.o-row-when {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------- the queue page */
+
+.o-queue-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-queue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.o-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accept);
+  font-size: 12px;
+}
+
+.o-live-paused {
+  color: var(--muted);
+}
+
+.o-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: o-pulse 2s ease-in-out infinite;
+}
+
+.o-live-paused .o-live-dot {
+  animation: none;
+}
+
+@keyframes o-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.o-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.o-tab {
+  padding: 10px 12px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.o-tab-active {
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------- links panel */
+
+.o-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-link-row-start {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.o-link-kind {
+  flex: 0 0 auto;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 7rem;
+}
+
+.o-link {
+  color: var(--link);
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.o-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+
+/*
+ * A QR code has to stay dark-on-light to scan on every phone, so in dark mode
+ * the code keeps its own light plate rather than inverting with the page.
+ */
+.o-qr-svg {
+  border-radius: 8px;
+  --qr-bg: var(--panel);
+  --qr-fg: var(--fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  .o-qr-svg {
+    --qr-bg: #f4f4f2;
+    --qr-fg: #16161a;
+  }
+}
+
+.o-qr-bg {
+  fill: var(--qr-bg);
+}
+
+.o-qr-fg {
+  fill: var(--qr-fg);
+}
+
+/* ----------------------------------------------------------------- stats */
+
+.o-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 10px;
+}
+
+.o-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.o-stat-num {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.o-stat-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.o-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+/* The header row is a .o-tr too, so this has to out-specify it. */
+.o-table .o-th {
+  display: none;
+}
+
+.o-tr {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.o-tr > span[data-label]::before {
+  content: attr(data-label) ': ';
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.o-cell-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+@media (min-width: 600px) {
+  .o-table .o-th {
+    display: grid;
+    border-top: 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .o-tr {
+    grid-template-columns: 1.2fr 1.6fr 1.2fr 1fr 1fr;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .o-tr > span[data-label]::before {
+    content: none;
+  }
+}
+
+/* ----------------------------------------------------------------- notes */
+
+.o-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.o-note-list li {
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.o-note-ref,
+.o-note-who {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.o-note-who {
+  font-weight: 600;
+}
+
+.o-contested-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.o-contested-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.o-contested-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.o-split {
+  margin: 0;
+  font-size: 13px;
+  color: var(--reject);
+}
+
+.o-contested-media .image-stage img,
+.o-contested-media .av-stage video {
+  max-height: 32vh;
+}
+
+@media (min-width: 720px) {
+  .o-contested-card {
+    display: grid;
+    grid-template-columns: 14rem 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+}
+
+/* ------------------------------------------------------------- downloads */
+
+.o-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-downloads .btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------- add cards */
+
+.o-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 16px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.o-drop-over {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.o-drop-busy {
+  opacity: 0.7;
+}
+
+.o-drop-copy {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* -------------------------------------------------------------- settings */
+
+.o-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .o-settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .o-settings-side {
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
+.o-settings-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-form {
+  gap: 14px;
+}
+
+.o-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.o-field > span {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.o-field input,
+.o-field select,
+.o-field textarea,
+.o-inline-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  /* 16px keeps iOS Safari from zooming the page on focus */
+  font-size: 16px;
+}
+
+.o-field textarea {
+  min-height: 7rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.o-field input:disabled,
+.o-field select:disabled,
+.o-field textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.o-field input:focus-visible,
+.o-field select:focus-visible,
+.o-field textarea:focus-visible,
+.o-inline-field select:focus-visible,
+.o-check input:focus-visible,
+.o-tab:focus-visible,
+.o-brand:focus-visible,
+.o-link:focus-visible,
+.o-row-slug:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.o-field-readonly {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.o-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.o-inline-field select {
+  width: auto;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.o-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.o-check input {
+  width: 20px;
+  height: 20px;
+}
+
+/* --------------------------------------------------------------- preview */
+
+.o-preview-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.o-preview-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.o-preview-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-preview-field {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.o-preview-start {
+  align-self: stretch;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+/* ------------------------------------------------------------- judgments */
+
+.o-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.o-judge-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o-judge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.o-judge-media .image-stage img,
+.o-judge-media .av-stage video {
+  max-height: 22vh;
+}
+
+.o-judge-media .text-body {
+  max-height: 10rem;
+  font-size: 15px;
+}
+
+.o-judge-media .av-stage audio {
+  width: 100%;
+}
+
+.o-judge-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.o-judge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-judge-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.o-judge-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.o-judge-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-judge-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  align-items: center;
+}
+
+.o-judge-who {
+  font-weight: 600;
+}
+
+.o-judge-note {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.o-judge-time,
+.o-judge-when {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 720px) {
+  .o-judge-card {
+    display: grid;
+    grid-template-columns: 12rem 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+
+  .o-judge-row {
+    grid-template-columns: 9rem auto 1fr auto auto;
+    align-items: baseline;
+  }
+
+  .o-judge-note {
+    grid-column: auto;
+  }
+}

@@ -25,6 +25,7 @@ import {
   type Queue,
   type QueueCounts,
   type QueueStatus,
+  type QueueUpdate,
   type Reviewer,
   type Verdict,
 } from '../core/model.js';
@@ -244,6 +245,45 @@ export class SqliteStore implements Store {
     const closed = await this.getQueue(id);
     if (!closed) throw new NotFoundError('queue', id);
     return closed;
+  }
+
+  async reopenQueue(id: string): Promise<Queue> {
+    const existing = await this.getQueue(id);
+    if (!existing) throw new NotFoundError('queue', id);
+    // Idempotent: an open queue is already in this state.
+    this.db.prepare(`UPDATE queues SET status = 'open', closed_at = NULL WHERE id = ?`).run(id);
+    const reopened = await this.getQueue(id);
+    if (!reopened) throw new NotFoundError('queue', id);
+    return reopened;
+  }
+
+  async updateQueue(id: string, update: QueueUpdate): Promise<Queue> {
+    const existing = await this.getQueue(id);
+    if (!existing) throw new NotFoundError('queue', id);
+
+    const sets: string[] = [];
+    const values: (string | number | null)[] = [];
+    const put = (column: string, value: string | number | null): void => {
+      sets.push(`${column} = ?`);
+      values.push(value);
+    };
+    // Spelled out rather than looped: the column names are not the field
+    // names (`order` is `order_mode`), and `completion` is stored as JSON.
+    if (update.title !== undefined) put('title', update.title);
+    if (update.intro !== undefined) put('intro', update.intro);
+    if (update.prompt !== undefined) put('prompt', update.prompt);
+    if (update.feedback !== undefined) put('feedback', update.feedback);
+    if (update.identity !== undefined) put('identity', update.identity);
+    if (update.target !== undefined) put('target', update.target);
+    if (update.completion !== undefined) put('completion_json', JSON.stringify(update.completion));
+    if (update.mode !== undefined) put('mode', update.mode);
+    if (update.order !== undefined) put('order_mode', update.order);
+    if (sets.length === 0) return existing;
+
+    this.db.prepare(`UPDATE queues SET ${sets.join(', ')} WHERE id = ?`).run(...values, id);
+    const updated = await this.getQueue(id);
+    if (!updated) throw new NotFoundError('queue', id);
+    return updated;
   }
 
   async setShareToken(id: string, token: string): Promise<void> {
@@ -524,6 +564,21 @@ export class SqliteStore implements Store {
       min_per_card: cards === 0 ? 0 : (row ? numOrNull(row['min_per_card']) ?? 0 : 0),
       mean_per_card: cards === 0 ? 0 : Math.round((judgments / cards) * 100) / 100,
     };
+  }
+
+  async lastActivityForQueue(queueId: string): Promise<string | null> {
+    // ISO-8601 UTC strings are fixed width, so MAX() over them is chronological.
+    const row = this.db
+      .prepare(
+        `SELECT MAX(at) AS at FROM (
+           SELECT MAX(j.created_at) AS at FROM judgments j JOIN cards c ON c.id = j.card_id
+             WHERE c.queue_id = ?
+           UNION ALL
+           SELECT MAX(r.last_seen_at) AS at FROM reviewers r WHERE r.queue_id = ?
+         )`,
+      )
+      .get(queueId, queueId) as Row | undefined;
+    return row ? strOrNull(row['at']) : null;
   }
 
   // --- lifecycle -----------------------------------------------------------

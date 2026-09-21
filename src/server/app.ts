@@ -5,36 +5,43 @@
  * handlers live in ./routes/*. Later phases fill in handlers without touching
  * this file.
  */
-import { timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { ZodError } from 'zod';
 import { ConflictError, DuplicateJudgmentError, NotFoundError, ValidationError } from '../core/model.js';
 import type { AppDeps } from './deps.js';
+import { isSameOrigin, requestIsLocal } from './local-origin.js';
+import { OWNER_COOKIE, verifyOwnerSession } from './owner-session.js';
 import { ownerRoutes } from './routes/owner.js';
 import { reviewerRoutes } from './routes/reviewer.js';
+import { sessionRoutes } from './routes/session.js';
 import { staticRoutes } from './routes/static.js';
+import { constantTimeEqual, nowDate } from './util.js';
 
-function constantTimeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a, 'utf8');
-  const bb = Buffer.from(b, 'utf8');
-  // timingSafeEqual throws on length mismatch; compare lengths separately and
-  // still run the comparison so the timing signal stays flat.
-  const same = ab.length === bb.length;
-  const left = same ? ab : bb;
-  return timingSafeEqual(left, bb) && same;
+/**
+ * The owner cookie stands in for the bearer token only for a request a local
+ * browser made to this daemon's own page (plan §12). Both halves matter: the
+ * loopback checks keep the tunnel out, the same-origin check keeps another
+ * site from driving the daemon with a cookie the browser would attach for it.
+ */
+function ownerSessionAuth(deps: AppDeps, c: Context): boolean {
+  if (!requestIsLocal(c, deps) || !isSameOrigin(c)) return false;
+  return verifyOwnerSession(deps.cookieSecret, getCookie(c, OWNER_COOKIE), nowDate(deps)) !== undefined;
 }
 
 /**
- * Bearer auth for owner routes — required even on localhost so a tunnel can
- * never reach them (design §11.4).
+ * Auth for owner routes — required even on localhost so a tunnel can never
+ * reach them (design §11.4). The bearer token passes on its own, whatever the
+ * Origin: the CLI, the MCP server and curl send no Origin at all.
  */
-function bearerAuth(token: string): MiddlewareHandler {
+function ownerAuth(deps: AppDeps): MiddlewareHandler {
   return async (c, next) => {
     const header = c.req.header('Authorization') ?? '';
     const prefix = 'Bearer ';
     const presented = header.startsWith(prefix) ? header.slice(prefix.length) : '';
-    if (presented.length === 0 || !constantTimeEqual(presented, token)) {
+    const bearerOk = presented.length > 0 && constantTimeEqual(presented, deps.ownerToken);
+    if (!bearerOk && !ownerSessionAuth(deps, c)) {
       return c.json({ error: 'unauthorized' }, 401);
     }
     await next();
@@ -54,12 +61,15 @@ export function createApp(deps: AppDeps): Hono {
 
   // Owner surface only. `/api/r/*` is the reviewer surface and must stay open
   // to anyone holding a share token.
-  const auth = bearerAuth(deps.ownerToken);
+  const auth = ownerAuth(deps);
   app.use('/api/queues', auth);
   app.use('/api/queues/*', auth);
   app.use('/api/blobs', auth);
   app.use('/api/blobs/*', auth);
 
+  // Outside the prefixes above on purpose: minting the cookie is what a page
+  // does *before* it has any credential (plan §12).
+  app.route('/api', sessionRoutes(deps));
   app.route('/api', ownerRoutes(deps));
   app.route('/api/r', reviewerRoutes(deps));
   app.route('/', staticRoutes(deps));

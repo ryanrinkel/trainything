@@ -15,10 +15,13 @@ import type {
   AddCardsRequest,
   AddCardsResponse,
   CreateQueueResponse,
+  PatchQueueResponse,
   Queue,
   QueueConfigInput,
   QueueListEntry,
+  QueuePatch,
   QueueStatusResponse,
+  ReopenResponse,
   ResultFormat,
   ShareResponse,
 } from './core/model.js';
@@ -224,6 +227,18 @@ export class OwnerClient {
 
   close(id: string): Promise<{ closed_at: string }> {
     return this.json('POST', `/api/queues/${encodeURIComponent(id)}/close`, { json: {} });
+  }
+
+  reopen(id: string): Promise<ReopenResponse> {
+    return this.json('POST', `/api/queues/${encodeURIComponent(id)}/reopen`, { json: {} });
+  }
+
+  /**
+   * Settings only. `mode` and `order` are refused once the queue has cards,
+   * and `slug` renames the link (plan §12 D2); `status` never travels here.
+   */
+  patchQueue(id: string, patch: QueuePatch): Promise<PatchQueueResponse> {
+    return this.json('PATCH', `/api/queues/${encodeURIComponent(id)}`, { json: patch });
   }
 
   /**

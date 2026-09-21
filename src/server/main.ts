@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { CloudflaredTunnel } from '../infra/cloudflared.js';
 import { DiskBlobStore } from '../infra/disk-blobs.js';
 import { ensureHome } from '../infra/home.js';
@@ -58,6 +59,10 @@ export async function startServer(opts: {
     uiDir: resolveUiDir(),
     version,
     localUrl,
+    // The peer address of the socket. The dashboard's cookie auth refuses
+    // anything that is not loopback (plan §12), and there is no way to get
+    // this from the Request alone — it comes from the node adapter.
+    remoteAddress: (c) => getConnInfo(c).remote.address,
   };
 
   const app = createApp(deps);

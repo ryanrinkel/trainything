@@ -448,7 +448,7 @@ const wait = defineCommand({
 });
 
 // ---------------------------------------------------------------------------
-// results / close / list / open
+// results / close / reopen / list / open / dashboard
 // ---------------------------------------------------------------------------
 
 const results = defineCommand({
@@ -539,16 +539,53 @@ function openInBrowser(url: string): void {
   }
 }
 
+/** The dashboard is the daemon's root (plan §12 "Where it lives"). */
+async function openDashboard(args: ServerArgs): Promise<void> {
+  const client = await connect(clientOptions(args));
+  const url = `${client.baseUrl}/`;
+  out(url);
+  openInBrowser(url);
+}
+
+const dashboard = defineCommand({
+  meta: { name: 'dashboard', description: 'Open the owner dashboard in a browser' },
+  args: { ...serverArgs },
+  async run({ args }) {
+    await guard(() => openDashboard(args));
+  },
+});
+
 const open = defineCommand({
-  meta: { name: 'open', description: 'Open the local review URL in a browser' },
+  meta: { name: 'open', description: 'Open a queue in a browser (no queue: the dashboard)' },
+  args: {
+    ...serverArgs,
+    queue: { type: 'positional', required: false, description: 'Queue id or link name' },
+  },
+  async run({ args }) {
+    await guard(async () => {
+      // No queue named: there is nothing to guess at, and the dashboard is the
+      // page that lists them all.
+      if (!args.queue) {
+        await openDashboard(args);
+        return;
+      }
+      const client = await connect(clientOptions(args));
+      const { local_url } = await client.getQueue(args.queue);
+      out(local_url);
+      openInBrowser(local_url);
+    });
+  },
+});
+
+const reopen = defineCommand({
+  meta: { name: 'reopen', description: 'Reopen a closed queue so reviewers are served cards again' },
   args: { ...serverArgs, queue: { type: 'positional', description: 'Queue id or link name' } },
   async run({ args }) {
     await guard(async () => {
       const queueId = required(args.queue, 'queue id');
       const client = await connect(clientOptions(args));
-      const { local_url } = await client.getQueue(queueId);
-      out(local_url);
-      openInBrowser(local_url);
+      const { queue } = await client.reopen(queueId);
+      out(`reopened ${queue.share_token ?? queue.id}`);
     });
   },
 });
@@ -576,7 +613,7 @@ const main = defineCommand({
     version,
     description: 'Queue up generated artifacts, review them fast, hand the verdicts back to the agent.',
   },
-  subCommands: { serve, create, add, share, status, wait, results, close, list, open, mcp },
+  subCommands: { serve, create, add, share, status, wait, results, close, reopen, list, open, dashboard, mcp },
 });
 
 void runMain(main);

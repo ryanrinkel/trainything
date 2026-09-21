@@ -13,8 +13,9 @@
  * server always re-loads the reviewer row and confirms it belongs to the queue
  * before trusting the id.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { base64url } from '../core/ids.js';
+import { constantTimeEqual } from './util.js';
 
 export const REVIEWER_COOKIE = 'tt_rv';
 
@@ -23,16 +24,6 @@ export const REVIEWER_COOKIE_MAX_AGE = 31_536_000;
 
 function mac(secret: string, payload: string): string {
   return base64url(new Uint8Array(createHmac('sha256', secret).update(payload, 'utf8').digest()));
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a, 'utf8');
-  const bb = Buffer.from(b, 'utf8');
-  // timingSafeEqual throws on a length mismatch; compare lengths separately
-  // and still run the comparison so the timing signal stays flat.
-  const same = ab.length === bb.length;
-  const left = same ? ab : bb;
-  return timingSafeEqual(left, bb) && same;
 }
 
 export function signReviewer(secret: string, reviewerId: string, queueId: string): string {
@@ -74,7 +65,7 @@ export type HeaderSource =
   | { get(name: string): string | null | undefined }
   | ((name: string) => string | undefined);
 
-function headerValue(source: HeaderSource, name: string): string | undefined {
+export function headerValue(source: HeaderSource, name: string): string | undefined {
   const value = typeof source === 'function' ? source(name) : source.get(name);
   return value === null || value === undefined ? undefined : value;
 }

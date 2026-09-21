@@ -17,6 +17,7 @@ import type {
   Order,
   Queue,
   QueueCounts,
+  QueueUpdate,
   Reviewer,
   BlobMeta,
 } from './model.js';
@@ -29,6 +30,10 @@ export interface Store {
   listQueues(filter?: { project?: string }): Promise<Queue[]>;
   /** Idempotent: closing a closed queue keeps the original closed_at. */
   closeQueue(id: string, closedAt: string): Promise<Queue>;
+  /** Idempotent: status back to `open`, closed_at cleared (plan §12 D2). */
+  reopenQueue(id: string): Promise<Queue>;
+  /** Writes only the keys present in `update`; `{}` is a read. Never touches status or share_token. */
+  updateQueue(id: string, update: QueueUpdate): Promise<Queue>;
   setShareToken(id: string, token: string): Promise<void>;
   /** Records the public URL last handed out for the queue (null clears it). */
   setPublicUrl(id: string, url: string | null): Promise<void>;
@@ -72,6 +77,11 @@ export interface Store {
   judgmentsForQueue(queueId: string): Promise<Judgment[]>;
   judgedCountForReviewer(queueId: string, reviewerId: string): Promise<number>;
   countsForQueue(queueId: string): Promise<QueueCounts>;
+  /**
+   * The latest judgment or reviewer visit in the queue, or null when nobody
+   * has arrived yet — "last activity" on the owner dashboard (plan §12 D1).
+   */
+  lastActivityForQueue(queueId: string): Promise<string | null>;
 
   // --- lifecycle ----------------------------------------------------------
   close(): Promise<void>;

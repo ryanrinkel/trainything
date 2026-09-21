@@ -46,7 +46,11 @@ Q="$(node --input-type=module -e \
   'import fs from "node:fs"; process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).queue_id)' \
   "$TMP/create.json")"
 [ -n "$Q" ] || fail "no queue_id in create output"
-echo "queue: $Q"
+# The link name is the queue's handle, and what `list` prints (design §8).
+SLUG="$(node --input-type=module -e \
+  'import fs from "node:fs"; const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(r.queue.share_token ?? r.queue_id)' \
+  "$TMP/create.json")"
+echo "queue: $Q ($SLUG)"
 
 step "add test/fixtures/sprites"
 node dist/cli.js add "$Q" test/fixtures/sprites | tee "$TMP/add.txt"
@@ -68,7 +72,7 @@ BLOBS="$(find "$TMP/out/blobs" -type f | wc -l | tr -d ' ')"
 
 step "list"
 node dist/cli.js list | tee "$TMP/list.txt"
-grep -q "$Q" "$TMP/list.txt" || fail "list did not show the queue"
+grep -q "$SLUG" "$TMP/list.txt" || fail "list did not show the queue"
 
 step "close"
 node dist/cli.js close "$Q"

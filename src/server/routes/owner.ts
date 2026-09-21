@@ -3,8 +3,11 @@
  * app.ts so this file never re-checks it.
  *
  * Everything here is owner-facing: create a queue, add cards to it, watch it
- * fill up, share it, close it, read the results. The reviewer surface lives in
- * ./reviewer.ts and is the only thing a tunnel is allowed to reach.
+ * fill up, share it, edit it, close and reopen it, read the results. The
+ * reviewer surface lives in ./reviewer.ts and is the only thing a tunnel is
+ * allowed to reach. The dashboard (plan §12) is a fourth client over exactly
+ * these routes, which is why the settings PATCH lives here and not beside the
+ * page that drives it.
  */
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,7 +20,9 @@ import { DEFAULT_MIME } from '../../core/ingest/paths.js';
 import { chooseShareToken } from '../../core/slug.js';
 import {
   AddCardsRequestSchema,
+  ConflictError,
   QueueConfigSchema,
+  QueuePatchSchema,
   RESULT_FORMATS,
   ValidationError,
   NotFoundError,
@@ -25,9 +30,12 @@ import {
   type CardWithItems,
   type CreateQueueResponse,
   type Item,
+  type PatchQueueResponse,
   type Queue,
   type QueueListEntry,
   type QueueStatusResponse,
+  type QueueUpdate,
+  type ReopenResponse,
   type ResultFormat,
   type ShareResponse,
   ShareRequestSchema,
@@ -35,6 +43,7 @@ import {
 import { buildResults, renderResults } from '../../core/results/index.js';
 import { ingestRequest } from '../../infra/materialize.js';
 import type { AppDeps } from '../deps.js';
+import { zipStream, zipTooLarge, type ZipEntry } from '../zip.js';
 
 /** Design §11.3 `POST /api/blobs`; a quick tunnel makes anything larger useless anyway. */
 const MAX_BLOB_BYTES = 200 * 1024 * 1024;
@@ -78,6 +87,26 @@ function extForItem(item: Pick<Item, 'mime' | 'ref'>): string {
 function relativeBlobPath(item: Pick<Item, 'mime' | 'ref' | 'blob_sha'>): string | null {
   if (item.blob_sha === null) return null;
   return `blobs/${item.blob_sha}${extForItem(item)}`;
+}
+
+/**
+ * `jarvis-visualizer-labels.jsonl` — the name a downloaded file should have,
+ * since the link name is the queue's handle everywhere else. Filtered because
+ * the result lands inside a quoted header value.
+ */
+function attachmentName(q: Pick<Queue, 'id' | 'share_token'>, filename: string): string {
+  return `${(q.share_token ?? q.id).replace(/[^A-Za-z0-9._-]+/g, '-')}-${filename}`;
+}
+
+/** Same origin, new path: `https://x.trycloudflare.com/r/<old>` → `…/r/<new>`. */
+function withReviewPath(url: string, token: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.pathname = `/r/${token}`;
+    return parsed.toString();
+  } catch {
+    return url;
+  }
 }
 
 function truthy(value: string | undefined): boolean {
@@ -182,6 +211,10 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const entries: QueueListEntry[] = [];
     for (const q of queues) {
       const counts = await deps.store.countsForQueue(q.id);
+      // The dashboard's list row shows disagreement and "last activity" (plan
+      // §12 D1), so the list pays the same per-queue cost `status` does.
+      const cards = await deps.store.cardsForQueue(q.id);
+      const judgments = await deps.store.judgmentsForQueue(q.id);
       entries.push({
         queue_id: q.id,
         slug: q.share_token,
@@ -192,9 +225,11 @@ export function ownerRoutes(deps: AppDeps): Hono {
           cards: counts.cards,
           judged: counts.judged,
           reviewers: counts.reviewers,
+          contested: contestedCount(q.mode, cards.map((card) => card.id), judgments),
           done: completionState(q, counts, at).done,
         },
         created_at: q.created_at,
+        last_activity_at: await deps.store.lastActivityForQueue(q.id),
       });
     }
     return c.json(entries);
@@ -252,6 +287,50 @@ export function ownerRoutes(deps: AppDeps): Hono {
     }
   };
 
+  /**
+   * The whole result as one file: `results.json` with the relative
+   * `blobs/<sha><ext>` srcs `--out` writes, plus every blob it names
+   * (plan §12 D1). Streamed one entry at a time, so a queue of video clips
+   * never sits in memory.
+   */
+  r.get('/queues/:id/results/bundle.zip', async (c) => {
+    const q = await mustQueue(c.req.param('id'));
+    const cards = await deps.store.cardsForQueue(q.id);
+    const judgments = await deps.store.judgmentsForQueue(q.id);
+    const reviewers = await deps.store.reviewersForQueue(q.id);
+
+    const doc = buildResults({ queue: q, cards, judgments, reviewers, itemSrc: relativeBlobPath });
+    const rendered = renderResults(doc, 'json');
+    const json = new Uint8Array(Buffer.from(rendered.body, 'utf8'));
+    const entries: ZipEntry[] = [
+      { name: rendered.filename, size: json.byteLength, read: async () => json },
+    ];
+
+    // One entry per distinct blob: two cards sharing an image share a file.
+    const seen = new Set<string>();
+    for (const card of cards) {
+      for (const item of card.items) {
+        const name = relativeBlobPath(item);
+        if (name === null || item.blob_sha === null || seen.has(name)) continue;
+        seen.add(name);
+        const sha = item.blob_sha;
+        const size = await deps.blobs.size(sha);
+        if (size === undefined) throw new NotFoundError('blob', sha);
+        entries.push({ name, size, read: () => deps.blobs.read(sha) });
+      }
+    }
+
+    const refusal = zipTooLarge(entries);
+    if (refusal !== undefined) return c.json({ error: refusal }, 413);
+
+    return c.body(zipStream(entries, { at: now() }), 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${attachmentName(q, 'results.zip')}"`,
+      // The contents change with every judgment.
+      'Cache-Control': 'no-store',
+    });
+  });
+
   r.get('/queues/:id/results', async (c) => {
     const q = await mustQueue(c.req.param('id'));
 
@@ -286,7 +365,13 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const rendered = renderResults(doc, format, { includeContested });
 
     if (outPath === undefined) {
-      return c.body(rendered.body, 200, { 'content-type': rendered.contentType });
+      const headers: Record<string, string> = { 'content-type': rendered.contentType };
+      // `?download=1` is the dashboard's download button; without it the same
+      // URL is what the CLI reads and prints (plan §12 D1).
+      if (truthy(c.req.query('download'))) {
+        headers['content-disposition'] = `attachment; filename="${attachmentName(q, rendered.filename)}"`;
+      }
+      return c.body(rendered.body, 200, headers);
     }
 
     const dir = path.dirname(outPath);
@@ -370,7 +455,84 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const q = await mustQueue(c.req.param('id'));
     // Idempotent: the store keeps the original closed_at.
     const closed = await deps.store.closeQueue(q.id, now().toISOString());
-    return c.json({ closed_at: closed.closed_at });
+    // `closed_at` is what the CLI prints; the row is what the dashboard
+    // re-renders from (plan §12 D2).
+    return c.json({ closed_at: closed.closed_at, queue: closed });
+  });
+
+  /** The other half of close: reviewers are served cards again (plan §12 D2). */
+  r.post('/queues/:id/reopen', async (c) => {
+    const q = await mustQueue(c.req.param('id'));
+    const body: ReopenResponse = { queue: await deps.store.reopenQueue(q.id) };
+    return c.json(body);
+  });
+
+  /**
+   * The dashboard's settings form (plan §12 D2). Unknown keys are a 400 from
+   * the strict schema, `status` among them: close and reopen own the status,
+   * and `project` and `public` are decided at create.
+   */
+  r.patch('/queues/:id', async (c) => {
+    const found = await mustQueue(c.req.param('id'));
+    const patch = QueuePatchSchema.parse(await readJson(c));
+
+    // `mode` and `order` describe how the judgments already collected were
+    // collected; changing them under a half-reviewed queue would silently
+    // reinterpret the data. Setting them to what they already are is a no-op.
+    const locked: string[] = [];
+    if (patch.mode !== undefined && patch.mode !== found.mode) locked.push('mode');
+    if (patch.order !== undefined && patch.order !== found.order) locked.push('order');
+    const counts = await deps.store.countsForQueue(found.id);
+    if (locked.length > 0 && counts.cards > 0) {
+      throw new ConflictError(
+        `queue ${found.share_token ?? found.id} has ${counts.cards} card${counts.cards === 1 ? '' : 's'}; ` +
+          `${locked.join(' and ')} ${locked.length === 1 ? 'is' : 'are'} locked once cards exist`,
+      );
+    }
+
+    // Renaming the link follows `share --slug` exactly, including the 409 on a
+    // name another queue holds and the old path going dead (design §8).
+    let link_changed = false;
+    if (patch.slug !== undefined) {
+      const token = await chooseShareToken({
+        slug: patch.slug,
+        title: found.title,
+        taken: async (t) => t !== found.share_token && (await tokenTaken(t)),
+        mint: newShareToken,
+      });
+      if (token !== found.share_token) {
+        await deps.store.setShareToken(found.id, token);
+        link_changed = true;
+        // `share` compares the stored public URL against the live one to spot
+        // a link that died with the daemon. Move its path with the rename, or
+        // the next `share` would blame the tunnel for this rename.
+        if (found.public_url !== null) {
+          await deps.store.setPublicUrl(found.id, withReviewPath(found.public_url, token));
+        }
+      }
+    }
+
+    const update: QueueUpdate = {};
+    if (patch.title !== undefined) update.title = patch.title;
+    if (patch.intro !== undefined) update.intro = patch.intro;
+    if (patch.prompt !== undefined) update.prompt = patch.prompt;
+    if (patch.feedback !== undefined) update.feedback = patch.feedback;
+    if (patch.identity !== undefined) update.identity = patch.identity;
+    if (patch.target !== undefined) update.target = patch.target;
+    if (patch.completion !== undefined) update.completion = patch.completion;
+    if (patch.mode !== undefined) update.mode = patch.mode;
+    if (patch.order !== undefined) update.order = patch.order;
+
+    // An empty patch is a 200 no-op that re-reads the row — which is also how
+    // the renamed link gets back out of the store.
+    const queue = await deps.store.updateQueue(found.id, update);
+    const body: PatchQueueResponse = {
+      queue,
+      local_url: localReviewUrl(queue),
+      share_url: publicReviewUrl(queue),
+      link_changed,
+    };
+    return c.json(body);
   });
 
   // Registered after the more specific `/queues/:id/*` routes.
