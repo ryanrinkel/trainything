@@ -114,6 +114,23 @@ def agreement_ceiling(results_files: list[Path]) -> tuple[float, int]:
     return (agree / pairs if pairs else 0.0), pairs
 
 
+def majority_baseline(gold: dict[str, str]) -> tuple[str, float]:
+    """Always answer the commonest label. Accuracy means nothing without it.
+
+    An eight-way task reads as a 12.5% floor, but a key that is half one class
+    gives a constant predictor 50% for free. A model below this line has learned
+    nothing a single `if` statement could not do, however far above chance it
+    looks.
+    """
+    if not gold:
+        return ("—", 0.0)
+    counts: dict[str, int] = {}
+    for label in gold.values():
+        counts[label] = counts.get(label, 0) + 1
+    top = max(counts, key=lambda k: counts[k])
+    return top, counts[top] / len(gold)
+
+
 def proposer_accuracy(rows: list[dict], gold: dict[str, str]) -> tuple[float, int]:
     hits, n = 0, 0
     for row in rows:
@@ -211,9 +228,22 @@ def main() -> int:
         lines.append(f"| {name} | {score['accuracy']:.3f} | {score['ece']:.3f} | {score['latency_ms']:.0f} |")
     if claude_n:
         lines.append(f"| Claude's proposal (n={claude_n}) | {claude_accuracy:.3f} | — | — |")
+    label, base = majority_baseline(gold)
+    lines.append(f"| *always answer \"{label}\"* | *{base:.3f}* | — | — |")
     if ceiling_pairs:
         lines.append(f"| *human agreement ceiling* | *{ceiling:.3f}* | — | — |")
+    best = max((s["accuracy"] for _, s in scores), default=0.0)
+    verdict = (
+        f"The best model is **{best - base:+.3f}** against always answering \"{label}\"."
+        if scores
+        else ""
+    )
+    if scores and best <= base:
+        verdict += " It has not learned anything a constant answer could not do."
+
     lines += [
+        "",
+        verdict,
         "",
         f"Human time across the queues read: **{minutes_total:.1f} minutes**"
         + (f" · agreement measured over {ceiling_pairs} double-judged pairs" if ceiling_pairs else ""),

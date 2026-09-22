@@ -120,10 +120,15 @@ def main() -> int:
     parser.add_argument("--train", type=Path, default=HERE / "out/train.jsonl")
     parser.add_argument("--out", type=Path, required=True, help="where the fine-tuned checkpoint goes")
     parser.add_argument("--base", type=str, default=None, help="a checkpoint directory to continue from (default: the published base)")
-    parser.add_argument("--epochs", type=int, default=4)
+    parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--micro-batch", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=8)
-    parser.add_argument("--freeze-layers", type=int, default=6, help="train only the top N encoder layers; 0 trains all")
+    parser.add_argument(
+        "--freeze-layers",
+        type=int,
+        default=12,
+        help="train only the top N encoder layers; 0 trains all. 12 fits 6 GB; 28 (the whole encoder) does not",
+    )
     parser.add_argument("--group-size", type=int, default=4, help="GRPO baseline samples")
     parser.add_argument("--lr-encoder", type=float, default=2.5e-5)
     parser.add_argument("--lr-head", type=float, default=1.0e-4)
@@ -323,4 +328,17 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception as err:  # noqa: BLE001 - the message is the point
+        if "out of memory" not in str(err).lower():
+            raise
+        raise SystemExit(
+            "out of GPU memory.\n"
+            "  The whole encoder does not fit a 6 GB card. Train fewer layers:\n"
+            "    --freeze-layers 12   (174M trainable, measured to fit)\n"
+            "    --freeze-layers 6    (100M trainable, more headroom)\n"
+            "  or drop --micro-batch to 2. If you need the whole encoder, the\n"
+            "  published notebook on Kaggle's two T4s is the escape hatch: upload\n"
+            "  out/train.jsonl and run it there."
+        ) from err
