@@ -167,9 +167,26 @@ def main() -> int:
     optimizer = torch.optim.AdamW(
         [{"params": enc, "lr": args.lr_encoder}, {"params": head, "lr": args.lr_head}], weight_decay=0.01
     )
-    updates = max(1, (len(items) // (args.micro_batch * args.grad_accum)) * args.epochs)
+    # Ceil, not floor: a run with fewer examples than one full accumulation
+    # window still takes a step, and flooring to 0 would collapse the cosine
+    # schedule to eta_min on the very first update.
+    per_epoch = math.ceil(len(items) / (args.micro_batch * args.grad_accum))
+    updates = max(1, per_epoch * args.epochs)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=updates, eta_min=1e-6)
-    scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
+    # The default init scale (2**16) overflows fp16 on the first few steps and
+    # GradScaler SKIPS them while it backs off. On a short run that can mean
+    # every step is skipped and the weights never move — which used to look
+    # exactly like a successful run. Start low enough that the first step lands.
+    scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda", init_scale=2**12)
+
+    # A fingerprint of the trainable weights, so a run that changed nothing
+    # cannot report success (see the check after the loop).
+    def fingerprint() -> float:
+        with torch.no_grad():
+            return float(sum(p.detach().double().abs().sum() for p in model.parameters() if p.requires_grad))
+
+    before = fingerprint()
+    landed = attempted = 0
 
     SIGMA_START, SIGMA_END = 0.4, 0.1
     started = time.time()
@@ -222,9 +239,16 @@ def main() -> int:
             if accum % args.grad_accum == 0 or (start + args.micro_batch) >= len(items):
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_([p for p in model.parameters() if p.requires_grad], 1.0)
+                # `scaler.step` is a no-op when the gradients overflowed, and the
+                # scale is what tells us: unchanged means the step landed. The
+                # scheduler only advances on a step that actually happened.
+                scale_before = scaler.get_scale()
                 scaler.step(optimizer)
                 scaler.update()
-                scheduler.step()
+                attempted += 1
+                if scaler.get_scale() >= scale_before:
+                    scheduler.step()
+                    landed += 1
                 optimizer.zero_grad(set_to_none=True)
 
             total += loss.item() * args.grad_accum
@@ -232,7 +256,23 @@ def main() -> int:
 
         mean = total / max(1, batches)
         history.append(mean)
-        print(f"epoch {epoch + 1}/{args.epochs}  loss {mean:.4f}  {time.time() - started:.0f}s")
+        print(
+            f"epoch {epoch + 1}/{args.epochs}  loss {mean:.4f}  "
+            f"{landed}/{attempted} optimizer steps  {time.time() - started:.0f}s"
+        )
+
+    # The loss falling proves the forward pass ran, not that anything was
+    # learned: a skipped optimizer step leaves the weights exactly as they were
+    # and the run still looks fine. This is the check that says otherwise.
+    moved = abs(fingerprint() - before)
+    if landed == 0 or moved == 0.0:
+        raise SystemExit(
+            f"training changed nothing: {landed} of {attempted} optimizer steps landed.\n"
+            "  Every step was skipped (gradient overflow) or no gradients reached the trainable\n"
+            "  parameters. The checkpoint would be a copy of the base model. Try a larger\n"
+            "  --micro-batch, a smaller --grad-accum, or more examples."
+        )
+    print(f"  weights moved by {moved:.4g} over {landed} steps")
 
     # Calibration, on the training predictions — the notebook's approach, and
     # the reason `confidence` is worth sorting by in uncertain.py.
