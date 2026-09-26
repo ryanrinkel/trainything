@@ -1,0 +1,10 @@
+# Cloudflare Pages project for trainything.ryanrinkel.online (docs/PLAN-SITE.md §5).
+# Deploy from this directory: npx wrangler pages deploy
+name = "trainything-site"
+pages_build_output_dir = "public"
+compatibility_date = "2026-09-01"
+
+# Filled in at W2 by `npx wrangler kv namespace create WAITLIST` (the id it prints).
+[[kv_namespaces]]
+binding = "WAITLIST"
+id = "51b36d9ce95f47ae8f07014f518384ef"

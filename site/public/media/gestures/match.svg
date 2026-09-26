@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 44" role="img" aria-label="Match mode: three items on the left joined by lines to three targets on the right.">
+      <rect x="6" y="4" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <rect x="6" y="17" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <rect x="6" y="30" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <rect x="102" y="4" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <rect x="102" y="17" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <rect x="102" y="30" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect>
+      <path d="M46 9 C 74 9, 74 22, 102 22" fill="none" stroke="var(--accent)" stroke-width="1.6"></path>
+      <path d="M46 22 C 74 22, 74 9, 102 9" fill="none" stroke="var(--accent)" stroke-width="1.6"></path>
+      <path d="M46 35 C 74 35, 74 35, 102 35" fill="none" stroke="var(--accent)" stroke-width="1.6"></path>
+    </svg>

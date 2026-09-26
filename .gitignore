@@ -4,3 +4,10 @@ dist/
 .DS_Store
 coverage/
 .trainything-test/
+
+# Cloudflare Pages (site/) local state
+.wrangler/
+site/.dev.vars
+
+# Planning and design docs stay local; they are not part of the published repo
+docs/

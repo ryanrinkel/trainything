@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 44" role="img" aria-label="Select mode: a row of five option chips with three checked.">
+      <rect x="4" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect>
+      <path d="M11 22.5 L14.5 26 L23 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+      <rect x="34" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect>
+      <rect x="62" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect>
+      <path d="M69 22.5 L72.5 26 L81 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+      <rect x="92" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect>
+      <path d="M99 22.5 L102.5 26 L111 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+      <rect x="122" y="14" width="22" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect>
+    </svg>
