@@ -330,7 +330,8 @@ export function Review({
             Swipe, or tap the buttons
           </p>
         ) : null}
-        {toast}
+        {/* A docked card is a decision in progress: the last one's toast would talk over it. */}
+        {flow.noteGating ? null : toast}
       </section>
 
       <div className="rv-below">
