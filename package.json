@@ -23,7 +23,8 @@
     "test:e2e": "bash test/e2e/sprite-walkthrough.sh",
     "test:watch": "vitest",
     "start": "node dist/cli.js serve",
-    "test:e2e:modes": "bash test/e2e/modes-walkthrough.sh"
+    "test:e2e:modes": "bash test/e2e/modes-walkthrough.sh",
+    "test:ui": "bash test/ui/run.sh"
   },
   "dependencies": {
     "@hono/node-server": "2.1.1",
@@ -40,6 +41,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.1",
+    "playwright-core": "1.63.0",
     "qrcode-generator": "2.0.4",
     "tsdown": "0.23.0",
     "typescript": "7.0.2",

@@ -66,8 +66,18 @@ export interface Store {
    * coverage: ORDER BY (judgment count across all reviewers) ASC, RANDOM()
    * fixed:    ORDER BY position ASC
    * Returns undefined when the reviewer has judged every card.
+   *
+   * `pick.exclude` leaves cards out as if already judged, which is how the
+   * reviewer's prefetch asks "and after this one?" (plan-queue-ui §6.1).
+   * `pick.prefer` wins a coverage tie, so the card the reviewer's browser has
+   * already drawn is the one served when it is as good as any other.
    */
-  nextCardFor(queueId: string, reviewerId: string, order: Order): Promise<CardWithItems | undefined>;
+  nextCardFor(
+    queueId: string,
+    reviewerId: string,
+    order: Order,
+    pick?: { exclude?: readonly string[]; prefer?: string },
+  ): Promise<CardWithItems | undefined>;
 
   // --- judgments ----------------------------------------------------------
   /** Throws DuplicateJudgmentError on a second judgment for (card, reviewer). */

@@ -1,7 +1,9 @@
 /**
- * Review loop (design 7.2, plan-modes §3). One card fills the viewport;
- * nothing else competes for attention. Buttons and keyboard are both always
- * live -- buttons exist so nobody has to discover the keys.
+ * Review loop (design 7.2, plan-modes §3, plan-queue-ui §4). One card on a
+ * stack; the question pinned above it; the controls under it. Buttons,
+ * keyboard and -- in single and side-by-side pair mode -- the swipe are all
+ * live at once; buttons exist so nobody has to discover the keys or the
+ * gesture.
  *
  * Five modes, one loop. What changes is the control under the media and what
  * counts as "answered":
@@ -12,25 +14,58 @@
  *   match           two columns; tap a line, tap a name; Done (k of n)
  *
  * Everywhere: S = skip, N = open a note, Enter = send the note (Shift+Enter is
- * a newline), ? = show the intro again, Escape = close the intro or the note.
+ * a newline), ? = show the intro again, Escape = close the intro or the note,
+ * Z = undo (App.tsx owns that one, so it works from the Done screen too).
  * In select and match Enter is Done when the caret is not in the note field --
  * the confirm the CAPTCHA precedent asks for.
+ *
+ * The screen is exactly the visible viewport and never scrolls as a whole:
+ * the header, the prompt and the controls keep their height and the card
+ * takes what is left, so the question is on screen in every mode, with long
+ * text and with the note open (plan-queue-ui §4.1, gate U1).
  *
  * When the soft target is crossed an interstitial takes the card's place for
  * one beat -- Enter, or Keep going, and the card that was already loaded is
  * back. Verdict keys are ignored while it stands, so nobody judges the card
  * they cannot see.
  */
-import { useEffect, useRef } from 'react';
-import type { ReviewerQueueMeta, Verdict } from '../../core/model.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { ReviewerCard, ReviewerQueueMeta, Verdict } from '../../core/model.js';
 import { Chips, keyForIndex } from '../controls/Chips.js';
 import { MatchBoard } from '../controls/MatchBoard.js';
 import { Media } from '../media/Media.js';
 import { progressLabel } from '../progress.js';
+import { ControlsBar } from '../review/ControlsBar.js';
+import { IconCheck, IconPencil } from '../review/icons.js';
+import { NoteSheet } from '../review/NoteSheet.js';
+import { Prompt } from '../review/Prompt.js';
+import { Stack } from '../review/Stack.js';
+import { verdictWord } from '../review/UndoToast.js';
 import { useChipSelection, useMatchSelection } from '../useSelection.js';
 import { useKeys } from '../useKeys.js';
 import type { JudgeFlow } from '../useJudgeFlow.js';
 import type { KeyMap } from '../useKeys.js';
+
+const NUDGED_KEY = 'trainything.nudged';
+
+/** Swipe needs somewhere to throw the card: single mode, or two images side by side. */
+function swipeable(mode: string, card: ReviewerCard | null): boolean {
+  if (card === null) return false;
+  if (mode === 'single') return true;
+  if (mode === 'pair') return card.items.length >= 2 && card.items.slice(0, 2).every((i) => i.kind === 'image');
+  return false;
+}
+
+/** Once per browser, touch screens only (§5.6). */
+function wantsNudge(): boolean {
+  try {
+    if (typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches) return false;
+    return localStorage.getItem(NUDGED_KEY) === null;
+  } catch {
+    return false;
+  }
+}
 
 export function Review({
   meta,
@@ -38,17 +73,20 @@ export function Review({
   introOpen,
   onOpenIntro,
   onCloseIntro,
+  toast,
 }: {
   meta: ReviewerQueueMeta;
   flow: JudgeFlow;
   introOpen: boolean;
   onOpenIntro: () => void;
   onCloseIntro: () => void;
+  /** the undo toast (App owns undo); it sits at the foot of the stage */
+  toast: ReactNode;
 }) {
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const mode = meta.mode;
   const pair = mode === 'pair';
-  const twoWay = mode === 'single' || mode === 'pair';
+  const twoWay = mode === 'single' || pair;
   const left: Verdict = pair ? 'a' : 'reject';
   const right: Verdict = pair ? 'b' : 'accept';
   const card = flow.card;
@@ -59,25 +97,36 @@ export function Review({
   const chips = useChipSelection(card?.id ?? null);
   const match = useMatchSelection(card?.id ?? null);
 
-  useEffect(() => {
-    if (flow.noteOpen) noteRef.current?.focus();
-  }, [flow.noteOpen, card?.id]);
+  const [nudge, setNudge] = useState(wantsNudge);
+  const onNudged = useCallback((): void => {
+    setNudge(false);
+    try {
+      localStorage.setItem(NUDGED_KEY, '1');
+    } catch {
+      // Private mode: it may show again next time, which is harmless.
+    }
+  }, []);
 
   const locked = introOpen || flow.noteGating || flow.targetReached;
-  const controlsDisabled = flow.busy || card === null || flow.noteGating || flow.targetReached;
+  const controlsDisabled = card === null || flow.noteGating || flow.targetReached;
   const typingNote = (): boolean => document.activeElement === noteRef.current;
+
+  const decide = (verdict: Verdict): boolean => {
+    if (nudge) onNudged();
+    return flow.choose(verdict);
+  };
 
   /** select and match: send the draft the reviewer has been building. */
   const submitDraft = (): void => {
     if (controlsDisabled) return;
-    if (mode === 'select') flow.choose(chips.selected);
-    else if (mode === 'match') flow.choose(match.pairs);
+    if (mode === 'select') decide(chips.selected);
+    else if (mode === 'match') decide(match.pairs);
   };
 
   const keys: KeyMap = {
     s: () => {
       if (locked) return;
-      flow.choose('skip');
+      decide('skip');
     },
     n: (event) => {
       if (introOpen || flow.targetReached) return;
@@ -124,12 +173,12 @@ export function Review({
     keys['ArrowLeft'] = (event) => {
       if (locked) return;
       event.preventDefault();
-      flow.choose(left);
+      decide(left);
     };
     keys['ArrowRight'] = (event) => {
       if (locked) return;
       event.preventDefault();
-      flow.choose(right);
+      decide(right);
     };
   }
 
@@ -140,7 +189,7 @@ export function Review({
       keys[key] = (event) => {
         if (locked || controlsDisabled || typingNote()) return;
         event.preventDefault();
-        if (mode === 'choose') flow.choose(option.id);
+        if (mode === 'choose') decide(option.id);
         else chips.toggle(option.id);
       };
     });
@@ -148,26 +197,88 @@ export function Review({
 
   useKeys(keys);
 
-  const { judged, target } = flow.progress;
+  // A polite word for each verdict and where the reviewer now is (§5.5).
+  const [spoken, setSpoken] = useState('');
+  const { judged, total, target } = flow.progress;
+  useEffect(() => {
+    if (flow.recent === null) return;
+    setSpoken(`${verdictWord(flow.recent.verdict)}. Card ${Math.min(judged + 1, total)} of ${total}.`);
+    // Only when a new verdict lands.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow.recent?.seq]);
+  useEffect(() => {
+    if (flow.undone === null) return;
+    setSpoken(`Undone. Card ${Math.min(judged + 1, total)} of ${total}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flow.undone?.seq]);
+
   const { text, percent, suffix } = progressLabel(flow.progress);
-  const noteEmpty = flow.noteText.trim() === '';
   const matchTotal = card === null ? 0 : card.items.filter((i) => i.side === 'left').length;
+  const swipe = swipeable(mode, card) && !flow.targetReached;
+  const prompt = card?.prompt ?? meta.prompt ?? null;
+
+  const body = (c: ReviewerCard, role: 'under' | 'top' | 'leaving') => {
+    const live = role === 'top';
+    // Behind the stack only the look matters: a player there would start
+    // playing (with sound) under the card being judged.
+    if (role === 'under' && c.items.some((i) => i.kind === 'video' || i.kind === 'audio')) return null;
+    if (mode === 'match') {
+      return (
+        <div className="rv-scroll">
+          <MatchBoard
+            items={c.items}
+            active={live ? match.activeLeft : null}
+            badgesFor={live ? match.badgesFor : () => []}
+            onTapLeft={match.tapLeft}
+            onTapRight={match.tapRight}
+            disabled={!live || controlsDisabled}
+          />
+        </div>
+      );
+    }
+    if (mode === 'choose' || mode === 'select') {
+      const opts = c.options ?? meta.options ?? [];
+      return (
+        <div className="rv-scroll rv-answer">
+          <div className="rv-answer-media">
+            <Media card={c} mode={mode} fit />
+          </div>
+          <Chips
+            options={opts}
+            selected={live && mode === 'select' ? chips.selected : []}
+            disabled={!live || controlsDisabled}
+            multiple={mode === 'select'}
+            onPick={(id) => (mode === 'choose' ? decide(id) : chips.toggle(id))}
+          />
+        </div>
+      );
+    }
+    return (
+      <Media
+        card={c}
+        mode={mode}
+        fit
+        {...(pair && live && !controlsDisabled ? { onPick: (v: 'a' | 'b') => void decide(v) } : {})}
+      />
+    );
+  };
+
+  const empty = flow.loading ? <p className="muted">Loading…</p> : null;
 
   return (
-    <main className="screen review">
-      <header className="topbar">
-        <div className="progress">
-          <div className="progress-text">
-            {text}
-            {suffix ? <span className="progress-total">{suffix}</span> : null}
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${percent}%` }} />
-          </div>
-        </div>
+    <main className={`screen rv rv-mode-${mode}${pair && !swipe ? ' rv-pair-stacked' : ''}`}>
+      <div className="rv-progress" aria-hidden="true">
+        <i style={{ width: `${percent}%` }} />
+      </div>
+      <header className="rv-head">
+        <span className="rv-title">{meta.title}</span>
+        <span className="rv-count">
+          {text}
+          {suffix ? <span className="progress-total">{suffix}</span> : null}
+        </span>
         <button
           type="button"
-          className="btn btn-icon"
+          className="rv-help"
           onClick={onOpenIntro}
           aria-label="Show the instructions again"
           title="Instructions (?)"
@@ -176,191 +287,79 @@ export function Review({
         </button>
       </header>
 
-      <section className="card">
+      <Prompt text={flow.targetReached ? null : prompt} />
+
+      <section className="rv-stage">
         {flow.targetReached ? (
-          <div className="target-hit" role="group" aria-label="Target reached">
-            <p className="target-hit-copy">{`That's ${target ?? judged}. Thank you.`}</p>
-            <p className="target-hit-count">{judged === 1 ? '1 judged' : `${judged} judged`}</p>
-            <div className="target-hit-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={flow.acknowledgeTarget}
-                autoFocus
-              >
-                Keep going
-              </button>
-              <button type="button" className="btn btn-quiet" onClick={flow.stopAtTarget}>
-                I&rsquo;m done
-              </button>
+          <div className="rv-card is-top rv-card-message" role="group" aria-label="Target reached">
+            <div className="rv-message">
+              <span className="rv-message-icon">
+                <IconCheck />
+              </span>
+              <p className="target-hit-copy">{`That's ${target ?? judged}. Thank you.`}</p>
+              <p className="target-hit-count">{judged === 1 ? '1 judged' : `${judged} judged`}</p>
+              <div className="target-hit-actions">
+                <button type="button" className="btn btn-primary" onClick={flow.acknowledgeTarget} autoFocus>
+                  Keep going
+                </button>
+                <button type="button" className="btn btn-quiet" onClick={flow.stopAtTarget}>
+                  I&rsquo;m done
+                </button>
+              </div>
             </div>
           </div>
-        ) : card === null ? (
-          <p className="muted">{flow.loading ? 'Loading...' : ''}</p>
         ) : (
-          <>
-            {card.label ? <h2 className="card-label">{card.label}</h2> : null}
-            {card.prompt ? <p className="prompt">{card.prompt}</p> : null}
-            {mode === 'match' ? (
-              <MatchBoard
-                items={card.items}
-                active={match.activeLeft}
-                badgesFor={match.badgesFor}
-                onTapLeft={match.tapLeft}
-                onTapRight={match.tapRight}
-                disabled={controlsDisabled}
-              />
-            ) : (
-              <Media card={card} mode={mode} />
-            )}
-            {mode === 'choose' || mode === 'select' ? (
-              <Chips
-                options={options}
-                selected={mode === 'select' ? chips.selected : []}
-                disabled={controlsDisabled}
-                multiple={mode === 'select'}
-                onPick={(id) => (mode === 'choose' ? flow.choose(id) : chips.toggle(id))}
-              />
-            ) : null}
-            {flow.canAddNote && !flow.noteOpen ? (
-              <button type="button" className="btn btn-quiet btn-addnote" onClick={flow.openNote}>
-                Add a note
-              </button>
-            ) : null}
-          </>
+          <Stack
+            mode={mode}
+            card={card}
+            upcoming={flow.upcoming}
+            recent={flow.recent}
+            undone={flow.undone}
+            pending={flow.pending}
+            swipe={swipe}
+            stamps={pair ? ['A', 'B'] : ['Reject', 'Accept']}
+            onSwipe={(direction) => decide(direction < 0 ? left : right)}
+            body={body}
+            empty={empty}
+            nudge={nudge && swipe}
+            onNudged={onNudged}
+          />
         )}
+        {nudge && swipe && !flow.targetReached ? (
+          <p className="rv-hint" aria-hidden="true">
+            Swipe, or tap the buttons
+          </p>
+        ) : null}
+        {toast}
       </section>
 
-      {flow.noteOpen && !flow.targetReached ? (
-        <section className={`note${flow.noteGating ? ' note-gating' : ''}`}>
-          <label className="note-label" htmlFor="note-field">
-            {flow.noteLabel}
-          </label>
-          <textarea
-            id="note-field"
-            ref={noteRef}
-            className="note-field"
-            rows={3}
-            value={flow.noteText}
-            placeholder={flow.noteGating ? '' : 'Sent with your next choice'}
-            onChange={(event) => flow.setNoteText(event.target.value)}
-            disabled={flow.busy}
-          />
-          <div className="note-actions">
-            {flow.noteGating ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={flow.sendNote}
-                  disabled={flow.busy || (flow.noteRequired && noteEmpty)}
-                >
-                  Send
-                </button>
-                {flow.noteRequired ? (
-                  <button type="button" className="btn btn-quiet" onClick={flow.cancelNote} disabled={flow.busy}>
-                    Cancel
-                  </button>
-                ) : (
-                  <button type="button" className="btn btn-quiet" onClick={flow.skipNote} disabled={flow.busy}>
-                    Skip note
-                  </button>
-                )}
-              </>
-            ) : (
-              <button type="button" className="btn btn-quiet" onClick={flow.cancelNote} disabled={flow.busy}>
-                Hide
-              </button>
-            )}
-          </div>
-        </section>
-      ) : null}
-
-      <footer className="controls">
-        {twoWay ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-verdict btn-reject"
-              onClick={() => flow.choose(left)}
-              disabled={controlsDisabled}
-            >
-              {pair ? 'A' : 'Reject'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-skip"
-              onClick={() => flow.choose('skip')}
-              disabled={controlsDisabled}
-            >
-              Skip
-            </button>
-            <button
-              type="button"
-              className="btn btn-verdict btn-accept"
-              onClick={() => flow.choose(right)}
-              disabled={controlsDisabled}
-            >
-              {pair ? 'B' : 'Accept'}
-            </button>
-          </>
-        ) : mode === 'choose' ? (
-          <button
-            type="button"
-            className="btn btn-skip btn-wide"
-            onClick={() => flow.choose('skip')}
-            disabled={controlsDisabled}
-          >
-            Skip
+      <div className="rv-below">
+        {flow.canAddNote && !flow.noteOpen && !flow.targetReached ? (
+          <button type="button" className="rv-addnote" onClick={flow.openNote} disabled={card === null}>
+            <IconPencil />
+            Add a note
           </button>
-        ) : mode === 'select' ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-quiet"
-              onClick={() => flow.choose([])}
-              disabled={controlsDisabled}
-            >
-              None of these
-            </button>
-            <button
-              type="button"
-              className="btn btn-skip"
-              onClick={() => flow.choose('skip')}
-              disabled={controlsDisabled}
-            >
-              Skip
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-done"
-              onClick={submitDraft}
-              disabled={controlsDisabled || chips.selected.length === 0}
-            >
-              {`Done (${chips.selected.length})`}
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="btn btn-skip"
-              onClick={() => flow.choose('skip')}
-              disabled={controlsDisabled}
-            >
-              Skip
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-done"
-              onClick={submitDraft}
-              disabled={controlsDisabled}
-            >
-              {`Done (${match.placed} of ${matchTotal} placed)`}
-            </button>
-          </>
-        )}
-      </footer>
+        ) : null}
+      </div>
+
+      {flow.noteOpen && !flow.targetReached ? <NoteSheet flow={flow} noteRef={noteRef} /> : null}
+
+      {flow.noteGating ? null : (
+        <ControlsBar
+          mode={mode}
+          disabled={controlsDisabled}
+          onChoose={(verdict) => void decide(verdict)}
+          selectCount={chips.selected.length}
+          onSelectDone={submitDraft}
+          matchPlaced={match.placed}
+          matchTotal={matchTotal}
+          onMatchDone={submitDraft}
+        />
+      )}
+
+      <div className="visually-hidden" aria-live="polite">
+        {spoken}
+      </div>
     </main>
   );
 }

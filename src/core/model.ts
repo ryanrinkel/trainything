@@ -622,8 +622,14 @@ export interface JoinResponse {
   reviewer: { id: string; name: string | null; judged: number };
 }
 
+/**
+ * `upcoming` is present only when the request asked `?ahead=1`: the card that
+ * would be served after `card` once `card` is judged, or null when there is
+ * none. It is a hint for the browser's prefetch (plan-queue-ui §6.1), never a
+ * promise -- `next` stays the truth.
+ */
 export type NextResponse =
-  | { done: false; card: ReviewerCard; progress: ReviewerProgress }
+  | { done: false; card: ReviewerCard; progress: ReviewerProgress; upcoming?: ReviewerCard | null }
   | { done: true; reason: DoneReason; progress: ReviewerProgress };
 
 export const JudgeRequestSchema = z
@@ -638,6 +644,15 @@ export type JudgeRequest = z.infer<typeof JudgeRequestSchema>;
 
 export interface JudgeResponse {
   judgment_id: string;
+  progress: ReviewerProgress;
+  /** only with `?ahead=1`: what `next?ahead=1` would answer now, in the same round trip */
+  next?: NextResponse;
+}
+
+/** POST /api/r/:token/undo */
+export interface UndoResponse {
+  /** false when the window had passed (or there was nothing to undo) */
+  ok: boolean;
   progress: ReviewerProgress;
 }
 

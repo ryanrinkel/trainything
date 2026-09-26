@@ -510,20 +510,30 @@ export class SqliteStore implements Store {
 
   // --- serving -------------------------------------------------------------
 
-  async nextCardFor(queueId: string, reviewerId: string, order: Order): Promise<CardWithItems | undefined> {
+  async nextCardFor(
+    queueId: string,
+    reviewerId: string,
+    order: Order,
+    pick: { exclude?: readonly string[]; prefer?: string } = {},
+  ): Promise<CardWithItems | undefined> {
+    const exclude = pick.exclude ?? [];
     const orderBy =
       order === 'fixed'
         ? 'c.position ASC'
-        : '(SELECT COUNT(*) FROM judgments j2 WHERE j2.card_id = c.id) ASC, RANDOM()';
+        : '(SELECT COUNT(*) FROM judgments j2 WHERE j2.card_id = c.id) ASC, (c.id = ?) DESC, RANDOM()';
+    const notIn = exclude.length === 0 ? '' : `AND c.id NOT IN (${exclude.map(() => '?').join(', ')})`;
+    const params: string[] = [queueId, reviewerId, ...exclude];
+    if (order !== 'fixed') params.push(pick.prefer ?? '');
     const row = this.db
       .prepare(
         `SELECT c.* FROM cards c
          WHERE c.queue_id = ?
            AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.card_id = c.id AND j.reviewer_id = ?)
+           ${notIn}
          ORDER BY ${orderBy}
          LIMIT 1`,
       )
-      .get(queueId, reviewerId) as Row | undefined;
+      .get(...params) as Row | undefined;
     if (!row) return undefined;
     return this.withItems([row])[0];
   }

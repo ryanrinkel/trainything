@@ -33,6 +33,7 @@ import {
   type ReviewerItem,
   type ReviewerProgress,
   type ReviewerQueueMeta,
+  type UndoResponse,
 } from '../../core/model.js';
 import { nextDecision, resolveOptions, validateJudgment } from '../../core/serving.js';
 import { REVIEWER_COOKIE, requestIsHttps, reviewerCookieHeader, signReviewer, verifyReviewer } from '../cookies.js';
@@ -160,6 +161,43 @@ async function toReviewerCard(
   };
 }
 
+/**
+ * What `next` answers. With `ahead`, a served card brings `upcoming`: the card
+ * that would follow it, found by asking the store again with this one left
+ * out. Under coverage order that is a guess (another reviewer may move the
+ * counts first), which is why the browser treats it as a hint.
+ */
+async function nextBody(
+  deps: AppDeps,
+  token: string,
+  queue: Queue,
+  reviewerId: string,
+  ahead: boolean,
+  prefer?: string,
+): Promise<NextResponse> {
+  const counts = await deps.store.countsForQueue(queue.id);
+  const pick = prefer === undefined || prefer === '' ? {} : { prefer };
+  const candidate = await deps.store.nextCardFor(queue.id, reviewerId, queue.order, pick);
+  const decision = nextDecision({ queue, counts, now: nowDate(deps), candidate });
+  const progress: ReviewerProgress = {
+    judged: await deps.store.judgedCountForReviewer(queue.id, reviewerId),
+    total: counts.cards,
+    target: queue.target,
+  };
+  if (decision.kind === 'done') return { done: true, reason: decision.reason, progress };
+
+  const body: NextResponse = {
+    done: false,
+    card: await toReviewerCard(deps, token, queue, decision.card),
+    progress,
+  };
+  if (ahead) {
+    const after = await deps.store.nextCardFor(queue.id, reviewerId, queue.order, { exclude: [decision.card.id] });
+    body.upcoming = after === undefined ? null : await toReviewerCard(deps, token, queue, after);
+  }
+  return body;
+}
+
 export function reviewerRoutes(deps: AppDeps): Hono {
   const r = new Hono();
 
@@ -248,26 +286,12 @@ export function reviewerRoutes(deps: AppDeps): Hono {
   r.get('/:token/next', async (c) => {
     const { token, queue, reviewer } = await resolve(deps, c);
     if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
-
-    const counts = await deps.store.countsForQueue(queue.id);
-    const candidate = await deps.store.nextCardFor(queue.id, reviewer.id, queue.order);
-    const decision = nextDecision({ queue, counts, now: nowDate(deps), candidate });
-
-    const progress: ReviewerProgress = {
-      judged: await deps.store.judgedCountForReviewer(queue.id, reviewer.id),
-      total: counts.cards,
-      target: queue.target,
-    };
-    const body: NextResponse =
-      decision.kind === 'done'
-        ? { done: true, reason: decision.reason, progress }
-        : { done: false, card: await toReviewerCard(deps, token, queue, decision.card), progress };
-    return c.json(body);
+    return c.json(await nextBody(deps, token, queue, reviewer.id, c.req.query('ahead') === '1'));
   });
 
   // --- judge ---------------------------------------------------------------
   r.post('/:token/judge', async (c) => {
-    const { queue, reviewer } = await resolve(deps, c);
+    const { token, queue, reviewer } = await resolve(deps, c);
     if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
 
     const req = JudgeRequestSchema.parse(await jsonBody(c));
@@ -297,6 +321,12 @@ export function reviewerRoutes(deps: AppDeps): Hono {
       judgment_id: judgment.id,
       progress: await progressFor(deps, queue, reviewer.id),
     };
+    // `ahead=1`: the next card and the one after it ride back with the verdict,
+    // so the browser never waits on a second request between cards. `prefer`
+    // names the card it has already drawn; it wins a coverage tie.
+    if (c.req.query('ahead') === '1') {
+      body.next = await nextBody(deps, token, queue, reviewer.id, true, c.req.query('prefer'));
+    }
     return c.json(body);
   });
 
@@ -307,7 +337,8 @@ export function reviewerRoutes(deps: AppDeps): Hono {
 
     const req = UndoRequestSchema.parse(await jsonBody(c));
     const ok = await deps.store.deleteJudgmentIfRecent(req.card_id, reviewer.id, UNDO_WINDOW_MS, nowIso(deps));
-    return c.json({ ok, progress: await progressFor(deps, queue, reviewer.id) });
+    const body: UndoResponse = { ok, progress: await progressFor(deps, queue, reviewer.id) };
+    return c.json(body);
   });
 
   // --- media ---------------------------------------------------------------

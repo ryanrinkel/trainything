@@ -7,6 +7,7 @@
  * the queue still has cards, so it is the one ending that offers a way back.
  */
 import type { DoneReason } from '../../core/model.js';
+import { IconCheck } from '../review/icons.js';
 
 /** A server reason, or the local "I stopped at my target". */
 export type DoneView = DoneReason | 'target';
@@ -32,7 +33,10 @@ export function Done({
 }) {
   return (
     <main className="screen done">
-      <div className="done-inner">
+      <div className="done-inner rv-surface">
+        <span className="rv-message-icon">
+          <IconCheck />
+        </span>
         <h1 className="title">{title}</h1>
 
         {reason === 'target' ? (

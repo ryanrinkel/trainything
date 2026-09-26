@@ -37,17 +37,35 @@
  * fire once), `stopAtTarget` ends the session locally, and `resumeFromTarget`
  * walks that back. A reviewer who arrives already past the target never sees
  * it: crossing, not state.
+ *
+ * The stack (plan-queue-ui §6.1)
+ * ------------------------------
+ * Every `next` and `judge` asks `ahead=1`, so the hook holds two cards: the
+ * one on screen and `upcoming`, whose image is warmed before it is uncovered.
+ * A verdict shows `upcoming` at once -- the card on screen changes the moment
+ * the reviewer decides, not a round trip later -- and the judge response
+ * confirms it (the server is told which card is drawn, and prefers it). On the
+ * rare response that disagrees the card is swapped quietly. A failed judge
+ * puts everything back: the card, the note, the count.
+ *
+ * Undo (design 7.2, plan-queue-ui §5.7)
+ * -------------------------------------
+ * `recent` is the last verdict sent. `undo` asks the server to take it back
+ * (its window, not ours), and on success the judged card is on top again and
+ * the one that replaced it goes back to being `upcoming`. `undone` tells the
+ * screen which card came back and from which side, so it can fly it in.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   DoneReason,
   Feedback,
   Mode,
+  NextResponse,
   ReviewerCard,
   ReviewerProgress,
   Verdict,
 } from '../core/model.js';
-import { ApiError, judge as apiJudge, next as apiNext } from './api.js';
+import { ApiError, judge as apiJudge, next as apiNext, undo as apiUndo } from './api.js';
 
 export interface JudgeFlowOptions {
   token: string;
@@ -63,11 +81,22 @@ export interface JudgeFlowOptions {
   onUnauthorized: () => void;
 }
 
+export type UndoOutcome = 'undone' | 'late' | 'ignored';
+
+/** The last verdict sent, kept for the undo toast. `seq` changes on every verdict. */
+export interface RecentVerdict {
+  seq: number;
+  card: ReviewerCard;
+  verdict: Verdict;
+}
+
 export interface JudgeFlow {
   loading: boolean;
-  /** a request is in flight; every control is disabled */
+  /** a request is in flight; verdicts are ignored until it lands */
   busy: boolean;
   card: ReviewerCard | null;
+  /** the card after this one, already fetched; drawn behind it */
+  upcoming: ReviewerCard | null;
   progress: ReviewerProgress;
   done: DoneReason | null;
   error: string | null;
@@ -77,6 +106,8 @@ export interface JudgeFlow {
   noteOpen: boolean;
   /** true when the open note is gating a verdict that has already been chosen */
   noteGating: boolean;
+  /** the verdict the open note is gating, or null */
+  pending: Verdict | null;
   noteText: string;
   noteLabel: string;
   /** Send is disabled while the note is empty */
@@ -84,7 +115,8 @@ export interface JudgeFlow {
   setNoteText: (value: string) => void;
   openNote: () => void;
   cancelNote: () => void;
-  choose: (verdict: Verdict) => void;
+  /** false when the verdict was ignored (a request in flight, or no card) */
+  choose: (verdict: Verdict) => boolean;
   sendNote: () => void;
   skipNote: () => void;
   /** the target was just crossed: the interstitial stands in for the next card */
@@ -97,17 +129,35 @@ export interface JudgeFlow {
   stoppedAtTarget: boolean;
   /** Actually, keep going: back into the loop from the Done screen */
   resumeFromTarget: () => void;
+  /** the last verdict sent this session, until it is undone or the next one replaces it */
+  recent: RecentVerdict | null;
+  /** take `recent` back: `late` when the server's window had passed, `ignored` when nothing was sent */
+  undo: () => Promise<UndoOutcome>;
+  /** the card an undo just brought back, and the verdict it had; `seq` matches the undone verdict */
+  undone: RecentVerdict | null;
 }
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
 }
 
+/** Start downloading a card's images so they are decoded before it is uncovered. */
+function warm(card: ReviewerCard | null): void {
+  if (card === null || typeof Image === 'undefined') return;
+  for (const item of card.items) {
+    if (item.kind !== 'image' || item.media_url === null) continue;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = item.media_url;
+  }
+}
+
 export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   const { token, mode, feedback, total, initialJudged, target, active, onUnauthorized } = options;
 
-  const [card, setCard] = useState<ReviewerCard | null>(null);
-  const [progress, setProgress] = useState<ReviewerProgress>({
+  const [card, setCardState] = useState<ReviewerCard | null>(null);
+  const [upcoming, setUpcomingState] = useState<ReviewerCard | null>(null);
+  const [progress, setProgressState] = useState<ReviewerProgress>({
     judged: initialJudged,
     total,
     target,
@@ -121,16 +171,51 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   const [pending, setPending] = useState<Verdict | null>(null);
   const [targetReached, setTargetReached] = useState(false);
   const [stoppedAtTarget, setStoppedAtTarget] = useState(false);
+  const [recent, setRecent] = useState<RecentVerdict | null>(null);
+  const [undone, setUndone] = useState<RecentVerdict | null>(null);
 
   const lock = useRef(false);
+  // Verdict requests, one after another (see `submit`); `epoch` bumps when one
+  // fails, which cancels the ones queued behind it.
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const inFlight = useRef(0);
+  const epoch = useRef(0);
   const shownAt = useRef(now());
   const pendingMs = useRef(0);
+  const seq = useRef(0);
+  // Mirrors of state for the async paths, which must not read a stale render.
+  const cardRef = useRef<ReviewerCard | null>(null);
+  const upcomingRef = useRef<ReviewerCard | null>(null);
+  const progressRef = useRef(progress);
+  const recentRef = useRef<RecentVerdict | null>(null);
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
   // null before the first progress that names a target; true while the reviewer
   // is below it; false once it has fired, or once we have seen that they walked
   // in already past it.
   const armed = useRef<boolean | null>(null);
+
+  const setCard = useCallback((next: ReviewerCard | null): void => {
+    if (next !== null && next.id !== cardRef.current?.id) shownAt.current = now();
+    cardRef.current = next;
+    setCardState(next);
+  }, []);
+
+  const setUpcoming = useCallback((next: ReviewerCard | null): void => {
+    upcomingRef.current = next;
+    setUpcomingState(next);
+    warm(next);
+  }, []);
+
+  const setProgress = useCallback((next: ReviewerProgress): void => {
+    progressRef.current = next;
+    setProgressState(next);
+  }, []);
+
+  const setRecentVerdict = useCallback((next: RecentVerdict | null): void => {
+    recentRef.current = next;
+    setRecent(next);
+  }, []);
 
   /** `on_reject` only gates a real rejection, so single mode only. */
   const gatesVerdict = useCallback(
@@ -159,58 +244,128 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     setError(err instanceof Error ? err.message : 'Something went wrong.');
   }, []);
 
+  const clearNote = useCallback((): void => {
+    setNoteOpen(false);
+    setNoteText('');
+    setPending(null);
+  }, []);
+
+  /** Take a `next` answer: the card, the one after it, the count. */
+  const apply = useCallback(
+    (response: NextResponse): void => {
+      setProgress(response.progress);
+      if (response.done) {
+        setDone(response.reason);
+        setCard(null);
+        setUpcoming(null);
+        return;
+      }
+      setDone(null);
+      setCard(response.card);
+      setUpcoming(response.upcoming ?? null);
+    },
+    [setCard, setProgress, setUpcoming],
+  );
+
   /** Fetch and show the next card. Assumes the caller holds the lock. */
   const fetchNext = useCallback(async (): Promise<void> => {
     setLoading(true);
     try {
       const response = await apiNext(token);
-      setProgress(response.progress);
       setError(null);
-      setNoteOpen(false);
-      setNoteText('');
-      setPending(null);
-      if (response.done) {
-        setDone(response.reason);
-        setCard(null);
-      } else {
-        setDone(null);
-        setCard(response.card);
-        shownAt.current = now();
-      }
+      clearNote();
+      apply(response);
     } catch (err) {
       fail(err);
     } finally {
       setLoading(false);
     }
-  }, [fail, token]);
+  }, [apply, clearNote, fail, token]);
 
+  /**
+   * Send a verdict. The stack moves at once -- `upcoming` becomes the card --
+   * and the request joins a chain behind any still in flight, so a reviewer
+   * who judges faster than the round trip loses nothing. Only the last
+   * request in the chain applies its `next` answer; the ones before it were
+   * answering about cards already gone. A failure puts everything back to
+   * the card that failed, drops the requests queued behind it (their cards
+   * come back from the server in order), and shows the error.
+   */
   const submit = useCallback(
-    async (verdict: Verdict, note: string): Promise<void> => {
-      const current = card;
+    (verdict: Verdict, note: string): void => {
+      const current = cardRef.current;
       if (!current) return;
       const trimmed = note.trim();
-      try {
-        const response = await apiJudge(token, {
-          card_id: current.id,
-          verdict,
-          ...(trimmed === '' ? {} : { note: trimmed }),
-          ms: pendingMs.current,
-        });
-        setProgress(response.progress);
-        await fetchNext();
-      } catch (err) {
-        // Already judged (a double tap that beat the lock, or a reload):
-        // nothing to fix, just move on.
-        if (err instanceof ApiError && err.status === 409) {
-          await fetchNext();
-          return;
+      const before = {
+        upcoming: upcomingRef.current,
+        progress: progressRef.current,
+        recent: recentRef.current,
+        noteOpen,
+        noteText,
+        pending,
+      };
+      const ms = pendingMs.current;
+
+      const shown = before.upcoming;
+      seq.current += 1;
+      setRecentVerdict({ seq: seq.current, card: current, verdict });
+      setUndone(null);
+      clearNote();
+      setCard(shown);
+      setUpcoming(null);
+      setProgress({ ...before.progress, judged: before.progress.judged + 1 });
+      if (shown === null) setLoading(true);
+
+      const era = epoch.current;
+      inFlight.current += 1;
+      setBusy(true);
+      chain.current = chain.current.then(async () => {
+        if (epoch.current !== era) return;
+        try {
+          const response = await apiJudge(
+            token,
+            { card_id: current.id, verdict, ...(trimmed === '' ? {} : { note: trimmed }), ms },
+            shown?.id ?? null,
+          );
+          setError(null);
+          if (inFlight.current === 1) {
+            if (response.next) apply(response.next);
+            else apply(await apiNext(token));
+          }
+        } catch (err) {
+          // Already judged (a double tap, or a reload): nothing to fix.
+          if (err instanceof ApiError && err.status === 409) {
+            if (inFlight.current === 1) {
+              try {
+                apply(await apiNext(token));
+              } catch (again) {
+                fail(again);
+              }
+            }
+            return;
+          }
+          // Anything else -- a 400, a dropped connection -- puts the card, the
+          // note and the count back exactly as they were, so the reviewer can
+          // fix it and try again.
+          epoch.current += 1;
+          setCard(current);
+          setUpcoming(before.upcoming);
+          setProgress(before.progress);
+          setRecentVerdict(before.recent);
+          setNoteOpen(before.noteOpen);
+          setNoteText(before.noteText);
+          setPending(before.pending);
+          fail(err);
+        } finally {
+          inFlight.current -= 1;
+          if (inFlight.current === 0) {
+            setBusy(false);
+            setLoading(false);
+          }
         }
-        // 400 is a validation message ("note required"): keep the card and the
-        // note field exactly as they are so the reviewer can fix it.
-        fail(err);
-      }
+      });
     },
-    [card, fail, fetchNext, token],
+    [apply, clearNote, fail, noteOpen, noteText, pending, setCard, setProgress, setRecentVerdict, setUpcoming, token],
   );
 
   const withLock = useCallback(async (fn: () => Promise<void>): Promise<void> => {
@@ -228,15 +383,15 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   // The queue meta arrives after the first render, so seed the counter from it
   // until the first `next` response carries the authoritative progress.
   useEffect(() => {
-    setProgress((current) =>
-      current.total === 0 && (total > 0 || target !== null)
-        ? { judged: initialJudged, total, target }
-        : current,
-    );
-  }, [initialJudged, target, total]);
+    const current = progressRef.current;
+    if (current.total === 0 && (total > 0 || target !== null)) {
+      setProgress({ judged: initialJudged, total, target });
+    }
+  }, [initialJudged, setProgress, target, total]);
 
   // The target crossing. Every `progress` here came from the server (or the
-  // seed above), so this watches the real count and nothing else.
+  // seed above, or a verdict the server is confirming), so this watches the
+  // real count and nothing else.
   useEffect(() => {
     const goal = progress.target;
     if (goal === null || goal <= 0) return;
@@ -255,13 +410,14 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   useEffect(() => {
     if (active) return;
     setCard(null);
+    setUpcoming(null);
     setDone(null);
-    setNoteOpen(false);
-    setNoteText('');
-    setPending(null);
+    clearNote();
     setTargetReached(false);
     setStoppedAtTarget(false);
-  }, [active]);
+    setRecentVerdict(null);
+    setUndone(null);
+  }, [active, clearNote, setCard, setRecentVerdict, setUpcoming]);
 
   // First card, and re-entry after the landing screen.
   useEffect(() => {
@@ -272,19 +428,20 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   }, [active, card, done, fetchNext, withLock]);
 
   const choose = useCallback(
-    (verdict: Verdict): void => {
-      if (!card || lock.current) return;
+    (verdict: Verdict): boolean => {
+      if (cardRef.current === null || lock.current) return false;
       // ms is measured card-shown -> verdict-chosen, so time spent typing a
       // note is not counted against the decision (design 9).
       pendingMs.current = Math.max(0, Math.round(now() - shownAt.current));
       if (gatesVerdict(verdict)) {
         setPending(verdict);
         setNoteOpen(true);
-        return;
+        return true;
       }
-      void withLock(() => submit(verdict, canAddNote ? noteText : ''));
+      submit(verdict, canAddNote ? noteText : '');
+      return true;
     },
-    [canAddNote, card, gatesVerdict, noteText, submit, withLock],
+    [canAddNote, card, gatesVerdict, noteText, submit],
   );
 
   const sendNote = useCallback((): void => {
@@ -295,14 +452,14 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     }
     if (feedback === 'required' && noteText.trim() === '') return;
     const verdict = pending;
-    void withLock(() => submit(verdict, noteText));
-  }, [feedback, noteText, pending, submit, withLock]);
+    submit(verdict, noteText);
+  }, [feedback, noteText, pending, submit]);
 
   const skipNote = useCallback((): void => {
     if (pending === null) return;
     const verdict = pending;
-    void withLock(() => submit(verdict, ''));
-  }, [pending, submit, withLock]);
+    submit(verdict, '');
+  }, [pending, submit]);
 
   const openNote = useCallback((): void => {
     if (!canAddNote) return;
@@ -315,6 +472,40 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     setNoteOpen(false);
     setPending(null);
   }, []);
+
+  const undo = useCallback(async (): Promise<UndoOutcome> => {
+    const last = recentRef.current;
+    if (last === null || lock.current) return 'ignored';
+    let outcome: UndoOutcome = 'ignored';
+    await withLock(async () => {
+      // The verdict being undone may still be on its way to the server.
+      await chain.current;
+      if (recentRef.current !== last) return;
+      try {
+        const response = await apiUndo(token, last.card.id);
+        setProgress(response.progress);
+        if (!response.ok) {
+          outcome = 'late';
+          setRecentVerdict(null);
+          return;
+        }
+        outcome = 'undone';
+        // The card that replaced it goes back behind it; whatever was behind
+        // that is dropped, and the next judge answer brings a fresh one.
+        setUpcoming(cardRef.current);
+        clearNote();
+        setDone(null);
+        setStoppedAtTarget(false);
+        setTargetReached(false);
+        setCard(last.card);
+        setUndone(last);
+        setRecentVerdict(null);
+      } catch (err) {
+        fail(err);
+      }
+    });
+    return outcome;
+  }, [clearNote, fail, setCard, setProgress, setRecentVerdict, setUpcoming, token, withLock]);
 
   /** Keep going. `armed` is already spent, so this is the last time it shows. */
   const acknowledgeTarget = useCallback((): void => {
@@ -343,6 +534,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     loading,
     busy,
     card,
+    upcoming,
     progress,
     done,
     error,
@@ -350,6 +542,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     canAddNote,
     noteOpen,
     noteGating,
+    pending: noteGating ? pending : null,
     noteText,
     noteLabel,
     noteRequired: noteGating && feedback === 'required',
@@ -364,5 +557,8 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     stopAtTarget,
     stoppedAtTarget,
     resumeFromTarget,
+    recent,
+    undo,
+    undone,
   };
 }

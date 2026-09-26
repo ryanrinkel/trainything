@@ -13,6 +13,7 @@ import type {
   JudgeResponse,
   NextResponse,
   ReviewerQueueMeta,
+  UndoResponse,
 } from '../core/model.js';
 
 export class ApiError extends Error {
@@ -86,15 +87,31 @@ export function join(token: string, body: JoinRequest): Promise<JoinResponse> {
   });
 }
 
-/** GET /api/r/:token/next */
+/**
+ * GET /api/r/:token/next?ahead=1 -- the card, and the one after it as
+ * `upcoming` so the stack can draw it before it is uncovered.
+ */
 export function next(token: string): Promise<NextResponse> {
-  return request<NextResponse>(`${base(token)}/next`);
+  return request<NextResponse>(`${base(token)}/next?ahead=1`);
 }
 
-/** POST /api/r/:token/judge */
-export function judge(token: string, body: JudgeRequest): Promise<JudgeResponse> {
-  return request<JudgeResponse>(`${base(token)}/judge`, {
+/**
+ * POST /api/r/:token/judge?ahead=1 -- the verdict, answered with the next card
+ * and its successor. `prefer` names the card the browser has already drawn, so
+ * a coverage tie goes its way and the card on screen is the one served.
+ */
+export function judge(token: string, body: JudgeRequest, prefer: string | null): Promise<JudgeResponse> {
+  const query = `ahead=1${prefer === null ? '' : `&prefer=${encodeURIComponent(prefer)}`}`;
+  return request<JudgeResponse>(`${base(token)}/judge?${query}`, {
     method: 'POST',
     body: JSON.stringify(body),
+  });
+}
+
+/** POST /api/r/:token/undo -- the server owns the window; `ok: false` means too late. */
+export function undo(token: string, cardId: string): Promise<UndoResponse> {
+  return request<UndoResponse>(`${base(token)}/undo`, {
+    method: 'POST',
+    body: JSON.stringify({ card_id: cardId }),
   });
 }

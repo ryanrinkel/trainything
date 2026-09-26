@@ -777,4 +777,103 @@ describe('reviewer routes', () => {
     const done = await next(token, cookie);
     expect(done).toEqual({ done: true, reason: 'seen_all', progress: { judged: 3, total: 3, target: 1 } });
   });
+
+  // --- prefetch (plan-queue-ui §6.1) ---------------------------------------
+
+  describe('ahead=1', () => {
+    async function nextAhead(token: string, cookie: string): Promise<NextResponse> {
+      const res = await get(`/api/r/${token}/next?ahead=1`, cookie);
+      expect(res.status).toBe(200);
+      return (await res.json()) as NextResponse;
+    }
+
+    it('leaves next unchanged without it', async () => {
+      const { token } = await seedQueue({ id: 'q_plain', refs: ['s001', 's002'], texts: [], order: 'fixed' });
+      const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+      const served = await next(token, cookie);
+      expect(served).not.toHaveProperty('upcoming');
+    });
+
+    it('names the card after this one under fixed order, and null on the last', async () => {
+      const { token, cards } = await seedQueue({
+        id: 'q_ahead',
+        refs: ['s001', 's002', 's003'],
+        texts: [],
+        order: 'fixed',
+      });
+      const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+
+      const first = await nextAhead(token, cookie);
+      if (first.done) throw new Error('expected a card');
+      expect(first.card.id).toBe(cards[0]?.id);
+      expect(first.upcoming?.id).toBe(cards[1]?.id);
+      expect(first.upcoming?.items[0]?.media_url).toMatch(/\/media\//);
+
+      // judge?ahead=1 answers with the next card and its successor in one trip
+      const judged = await post(`/api/r/${token}/judge?ahead=1`, { card_id: first.card.id, verdict: 'accept' }, cookie);
+      const body = (await judged.json()) as { progress: unknown; next: NextResponse };
+      expect(body.progress).toEqual({ judged: 1, total: 3, target: null });
+      if (body.next.done) throw new Error('expected a card');
+      expect(body.next.card.id).toBe(cards[1]?.id);
+      expect(body.next.upcoming?.id).toBe(cards[2]?.id);
+
+      await post(`/api/r/${token}/judge`, { card_id: cards[1]?.id, verdict: 'reject' }, cookie);
+      const last = await nextAhead(token, cookie);
+      if (last.done) throw new Error('expected the last card');
+      expect(last.card.id).toBe(cards[2]?.id);
+      expect(last.upcoming).toBeNull();
+
+      const end = await post(`/api/r/${token}/judge?ahead=1`, { card_id: cards[2]?.id, verdict: 'skip' }, cookie);
+      expect(((await end.json()) as { next: NextResponse }).next).toEqual({
+        done: true,
+        reason: 'seen_all',
+        progress: { judged: 3, total: 3, target: null },
+      });
+    });
+
+    it('under coverage order, upcoming is never the current card and prefer wins a tie', async () => {
+      const refs = ['s001', 's002', 's003', 's004'];
+      const { token } = await seedQueue({ id: 'q_cov', refs, texts: [], order: 'coverage' });
+      const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+
+      const seen: string[] = [];
+      let served = await nextAhead(token, cookie);
+      while (!served.done) {
+        expect(served.upcoming?.id).not.toBe(served.card.id);
+        seen.push(served.card.id);
+        const hint = served.upcoming;
+        const res = await post(
+          `/api/r/${token}/judge?ahead=1${hint ? `&prefer=${hint.id}` : ''}`,
+          { card_id: served.card.id, verdict: 'accept' },
+          cookie,
+        );
+        const next = ((await res.json()) as { next: NextResponse }).next;
+        // every card is at zero judgments from others, so the hint is always
+        // as good as any other card: the server serves exactly it
+        if (hint) {
+          if (next.done) throw new Error('expected the hinted card');
+          expect(next.card.id).toBe(hint.id);
+        } else {
+          expect(next.done).toBe(true);
+        }
+        served = next;
+      }
+      expect(new Set(seen).size).toBe(refs.length);
+    });
+
+    it('does not let prefer jump a card that has fewer judgments', async () => {
+      const { token, cards } = await seedQueue({ id: 'q_pref', refs: ['s001', 's002'], texts: [], order: 'coverage' });
+      const other = await join(token, { name: 'Bo', email: 'bo@example.com' });
+      await post(`/api/r/${token}/judge`, { card_id: cards[0]?.id, verdict: 'accept' }, other.cookie);
+
+      const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+      const res = await get(`/api/r/${token}/next?ahead=1`, cookie);
+      const served = (await res.json()) as NextResponse;
+      if (served.done) throw new Error('expected a card');
+      expect(served.card.id).toBe(cards[1]?.id);
+
+      const store2 = await store.nextCardFor('q_pref', 'nobody', 'coverage', { prefer: cards[0]?.id ?? '' });
+      expect(store2?.id).toBe(cards[1]?.id);
+    });
+  });
 });
