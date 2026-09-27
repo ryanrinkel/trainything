@@ -115,6 +115,27 @@ for (const pointer of ['mouse', 'touch']) {
   await context.close();
 }
 
+// Match: a real tap on a line's text arms it, a tap on a name pairs it, Done sends.
+{
+  const { context, page } = await startQueue(browser, base, 'match', { touch: true });
+  const me = await reviewerId(page, 'match');
+  const lines = page.locator('.match-col-left .match-item');
+  const names = page.locator('.match-col-right .match-item');
+  for (const [l, r] of [[0, 0], [1, 1], [2, 2]]) {
+    await lines.nth(l).locator('.match-text').tap();
+    if ((await page.locator('.match-item-armed').count()) !== 1) fail(`match: tapping line ${l + 1} did not arm it`);
+    await names.nth(r).locator('.match-text').tap();
+  }
+  if ((await page.locator('.match-badge').count()) !== 6) fail('match: three pairs did not give six badges');
+  const id = await topCard(page);
+  await page.getByRole('button', { name: /^Done \(3 of 3 placed\)/ }).tap();
+  await waitForNext(page, id, 'match: done');
+  await page.waitForTimeout(300);
+  const got = await verdictsBy('match', me);
+  same(Object.keys(got), ['m01'], 'match: verdicts');
+  await context.close();
+}
+
 // on_reject: a reject swipe docks the card and raises the note; Cancel puts
 // it back unjudged; Send finishes the throw with the note.
 {
@@ -141,4 +162,4 @@ for (const pointer of ['mouse', 'touch']) {
 }
 
 await browser.close();
-ok('gate U3: mouse and touch swipes, springs, flicks, scroll, player, pair, dock');
+ok('gate U3: mouse and touch swipes, springs, flicks, scroll, player, pair, match taps, dock');

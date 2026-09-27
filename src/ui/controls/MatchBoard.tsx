@@ -9,32 +9,18 @@
  * row, and undo-by-tapping-again is the gesture the rest of the loop uses.
  *
  * Media renders by kind at a smaller size than a single-item card, and text is
- * clamped to six lines with tap-to-expand, because four lines of dialogue and
- * four names have to share one phone screen.
+ * clamped to six lines with a "more" link under it, because four lines of
+ * dialogue and four names have to share one phone screen.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReviewerItem } from '../../core/model.js';
 import { FileItem } from '../media/File.js';
 import { ImageItem } from '../media/Image.js';
 import { VideoItem } from '../media/Video.js';
 
-function Body({ item }: { item: ReviewerItem }) {
-  const [expanded, setExpanded] = useState(false);
-
+function Body({ item, expanded }: { item: ReviewerItem; expanded: boolean }) {
   if (item.kind === 'text') {
-    const text = item.text ?? '';
-    return (
-      <p
-        className={`match-text${expanded ? ' match-text-open' : ''}`}
-        onClick={(event) => {
-          // The tap that expands must not also count as placing the item.
-          event.stopPropagation();
-          setExpanded((v) => !v);
-        }}
-      >
-        {text}
-      </p>
-    );
+    return <p className={`match-text${expanded ? ' match-text-open' : ''}`}>{item.text ?? ''}</p>;
   }
   if (item.kind === 'image') return <ImageItem item={item} />;
   if (item.kind === 'audio' && item.media_url !== null) {
@@ -44,6 +30,67 @@ function Body({ item }: { item: ReviewerItem }) {
     return <VideoItem item={{ ...item, media_url: item.media_url }} />;
   }
   return <FileItem item={item} />;
+}
+
+/**
+ * One item. The whole button places it: a tap anywhere on a line -- its text
+ * included -- arms it or pairs it. A line cut off at six lines gets a separate
+ * "more" link under the button, so reading the rest is never mistaken for a
+ * placement (it once was the other way round, and on a phone the text covered
+ * the whole button, so no tap ever placed anything).
+ */
+function Row({
+  item,
+  badges,
+  armed,
+  disabled,
+  onTap,
+}: {
+  item: ReviewerItem;
+  badges: number[];
+  armed: boolean;
+  disabled: boolean;
+  onTap: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    const text = ref.current?.querySelector<HTMLElement>('.match-text');
+    if (!text || expanded) return;
+    setClamped(text.scrollHeight > text.clientHeight + 1);
+  }, [item.text, expanded]);
+
+  return (
+    <li>
+      <button
+        ref={ref}
+        type="button"
+        className={`match-item${armed ? ' match-item-armed' : ''}${badges.length > 0 ? ' match-item-placed' : ''}`}
+        onClick={onTap}
+        disabled={disabled}
+        aria-pressed={armed}
+        data-ref={item.ref}
+      >
+        {badges.length > 0 ? (
+          <span className="match-badges">
+            {badges.map((n) => (
+              <span className="match-badge" key={n}>
+                {n}
+              </span>
+            ))}
+          </span>
+        ) : null}
+        <Body item={item} expanded={expanded} />
+      </button>
+      {clamped || expanded ? (
+        <button type="button" className="match-more" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+          {expanded ? 'less' : 'more'}
+        </button>
+      ) : null}
+    </li>
+  );
 }
 
 function Column({
@@ -71,27 +118,14 @@ function Column({
           const badges = badgesFor(item.ref);
           const armed = active === item.ref;
           return (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`match-item${armed ? ' match-item-armed' : ''}${badges.length > 0 ? ' match-item-placed' : ''}`}
-                onClick={() => onTap(item.ref)}
-                disabled={disabled}
-                aria-pressed={armed}
-                data-ref={item.ref}
-              >
-                {badges.length > 0 ? (
-                  <span className="match-badges">
-                    {badges.map((n) => (
-                      <span className="match-badge" key={n}>
-                        {n}
-                      </span>
-                    ))}
-                  </span>
-                ) : null}
-                <Body item={item} />
-              </button>
-            </li>
+            <Row
+              key={item.id}
+              item={item}
+              badges={badges}
+              armed={armed}
+              disabled={disabled}
+              onTap={() => onTap(item.ref)}
+            />
           );
         })}
       </ul>
@@ -120,7 +154,7 @@ export function MatchBoard({
   return (
     <div className="match">
       <Column
-        title={active === null ? 'Tap one of these' : 'Now tap where it goes'}
+        title={active === null ? 'Tap a line to place it' : 'Now tap where it goes'}
         items={left}
         active={active}
         badgesFor={badgesFor}
@@ -129,7 +163,7 @@ export function MatchBoard({
         side="left"
       />
       <Column
-        title="Goes with"
+        title={active === null ? 'Then tap where it goes' : 'Tap where it goes'}
         items={right}
         active={null}
         badgesFor={badgesFor}

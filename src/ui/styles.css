@@ -748,6 +748,16 @@ img.pixelated {
   overflow: visible;
 }
 
+.match-more {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
 .match-item .image-stage img {
   max-height: 22vh;
 }
