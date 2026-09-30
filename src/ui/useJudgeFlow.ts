@@ -48,12 +48,18 @@
  * rare response that disagrees the card is swapped quietly. A failed judge
  * puts everything back: the card, the note, the count.
  *
- * Undo (design 7.2, plan-queue-ui §5.7)
- * -------------------------------------
- * `recent` is the last verdict sent. `undo` asks the server to take it back
- * (its window, not ours), and on success the judged card is on top again and
- * the one that replaced it goes back to being `upcoming`. `undone` tells the
- * screen which card came back and from which side, so it can fly it in.
+ * Undo (design 7.2, plan-note §5)
+ * -------------------------------
+ * `history` is this session's verdicts, newest last, each with the note it
+ * was sent with and whether a note sheet was gating it. `recent` is the last
+ * one. There is no clock: `undo` asks the server to take `recent` back (the
+ * server only ever agrees to the reviewer's newest judgment in an open
+ * queue), and on success the judged card is on top again exactly as it stood
+ * before Send -- docked with its note refilled when a note gated it, at rest
+ * with the note open when an optional note rode along -- and the one that
+ * replaced it goes back to being `upcoming`. Undo again takes the one before.
+ * `undone` tells the screen which card came back and from which side, so it
+ * can fly it in.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
@@ -81,13 +87,34 @@ export interface JudgeFlowOptions {
   onUnauthorized: () => void;
 }
 
-export type UndoOutcome = 'undone' | 'late' | 'ignored';
+/** `refused`: the server said no (a newer verdict elsewhere, or the queue closed). */
+export type UndoOutcome = 'undone' | 'refused' | 'ignored';
 
-/** The last verdict sent, kept for the undo toast. `seq` changes on every verdict. */
+/** How many verdicts one session can walk back. */
+export const HISTORY_CAP = 50;
+
+/** A verdict sent this session, kept so undo can put the card back as it was. `seq` changes on every verdict. */
 export interface RecentVerdict {
   seq: number;
   card: ReviewerCard;
   verdict: Verdict;
+  /** the note it was sent with, untrimmed; '' for none */
+  note: string;
+  /** a note sheet was gating it: the card comes back docked */
+  gated: boolean;
+  /** the decision time it was sent with */
+  ms: number;
+}
+
+/** "Rejecting", "Accepting", ... : what a docked card is waiting to become. */
+export function verdictGerund(verdict: Verdict): string {
+  if (verdict === 'accept') return 'Accepting';
+  if (verdict === 'reject') return 'Rejecting';
+  if (verdict === 'skip') return 'Skipping';
+  if (verdict === 'a') return 'Picking A';
+  if (verdict === 'b') return 'Picking B';
+  if (Array.isArray(verdict)) return verdict.length === 0 ? 'None of these' : 'Sending';
+  return 'Picking';
 }
 
 export interface JudgeFlow {
@@ -131,7 +158,7 @@ export interface JudgeFlow {
   resumeFromTarget: () => void;
   /** the last verdict sent this session, until it is undone or the next one replaces it */
   recent: RecentVerdict | null;
-  /** take `recent` back: `late` when the server's window had passed, `ignored` when nothing was sent */
+  /** take `recent` back: `refused` when the server said no, `ignored` when there was nothing to take back */
   undo: () => Promise<UndoOutcome>;
   /** the card an undo just brought back, and the verdict it had; `seq` matches the undone verdict */
   undone: RecentVerdict | null;
@@ -171,7 +198,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   const [pending, setPending] = useState<Verdict | null>(null);
   const [targetReached, setTargetReached] = useState(false);
   const [stoppedAtTarget, setStoppedAtTarget] = useState(false);
-  const [recent, setRecent] = useState<RecentVerdict | null>(null);
+  const [history, setHistoryState] = useState<RecentVerdict[]>([]);
   const [undone, setUndone] = useState<RecentVerdict | null>(null);
 
   const lock = useRef(false);
@@ -187,7 +214,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   const cardRef = useRef<ReviewerCard | null>(null);
   const upcomingRef = useRef<ReviewerCard | null>(null);
   const progressRef = useRef(progress);
-  const recentRef = useRef<RecentVerdict | null>(null);
+  const historyRef = useRef<RecentVerdict[]>([]);
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
   // null before the first progress that names a target; true while the reviewer
@@ -212,9 +239,9 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     setProgressState(next);
   }, []);
 
-  const setRecentVerdict = useCallback((next: RecentVerdict | null): void => {
-    recentRef.current = next;
-    setRecent(next);
+  const setHistory = useCallback((next: RecentVerdict[]): void => {
+    historyRef.current = next;
+    setHistoryState(next);
   }, []);
 
   /** `on_reject` only gates a real rejection, so single mode only. */
@@ -299,7 +326,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
       const before = {
         upcoming: upcomingRef.current,
         progress: progressRef.current,
-        recent: recentRef.current,
+        history: historyRef.current,
         noteOpen,
         noteText,
         pending,
@@ -308,7 +335,12 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
 
       const shown = before.upcoming;
       seq.current += 1;
-      setRecentVerdict({ seq: seq.current, card: current, verdict });
+      setHistory(
+        [
+          ...before.history,
+          { seq: seq.current, card: current, verdict, note: trimmed === '' ? '' : note, gated: pending !== null && noteOpen, ms },
+        ].slice(-HISTORY_CAP),
+      );
       setUndone(null);
       clearNote();
       setCard(shown);
@@ -351,7 +383,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
           setCard(current);
           setUpcoming(before.upcoming);
           setProgress(before.progress);
-          setRecentVerdict(before.recent);
+          setHistory(before.history);
           setNoteOpen(before.noteOpen);
           setNoteText(before.noteText);
           setPending(before.pending);
@@ -365,7 +397,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
         }
       });
     },
-    [apply, clearNote, fail, noteOpen, noteText, pending, setCard, setProgress, setRecentVerdict, setUpcoming, token],
+    [apply, clearNote, fail, noteOpen, noteText, pending, setCard, setHistory, setProgress, setUpcoming, token],
   );
 
   const withLock = useCallback(async (fn: () => Promise<void>): Promise<void> => {
@@ -415,9 +447,9 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     clearNote();
     setTargetReached(false);
     setStoppedAtTarget(false);
-    setRecentVerdict(null);
+    setHistory([]);
     setUndone(null);
-  }, [active, clearNote, setCard, setRecentVerdict, setUpcoming]);
+  }, [active, clearNote, setCard, setHistory, setUpcoming]);
 
   // First card, and re-entry after the landing screen.
   useEffect(() => {
@@ -444,12 +476,9 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     [canAddNote, card, gatesVerdict, noteText, submit],
   );
 
+  /** Send the verdict the note is gating, with the note. Nothing to send without one. */
   const sendNote = useCallback((): void => {
-    if (pending === null) {
-      // The inline (non-gating) note: Enter just tucks the field away.
-      setNoteOpen(false);
-      return;
-    }
+    if (pending === null) return;
     if (feedback === 'required' && noteText.trim() === '') return;
     const verdict = pending;
     submit(verdict, noteText);
@@ -474,38 +503,58 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   }, []);
 
   const undo = useCallback(async (): Promise<UndoOutcome> => {
-    const last = recentRef.current;
+    const last = historyRef.current.at(-1) ?? null;
     if (last === null || lock.current) return 'ignored';
     let outcome: UndoOutcome = 'ignored';
     await withLock(async () => {
       // The verdict being undone may still be on its way to the server.
       await chain.current;
-      if (recentRef.current !== last) return;
+      if (historyRef.current.at(-1) !== last) return;
       try {
         const response = await apiUndo(token, last.card.id);
         setProgress(response.progress);
         if (!response.ok) {
-          outcome = 'late';
-          setRecentVerdict(null);
+          // Not the newest any more (another tab judged since): this
+          // session's list no longer matches the server's, so drop it.
+          outcome = 'refused';
+          setHistory([]);
           return;
         }
         outcome = 'undone';
         // The card that replaced it goes back behind it; whatever was behind
         // that is dropped, and the next judge answer brings a fresh one.
         setUpcoming(cardRef.current);
-        clearNote();
         setDone(null);
         setStoppedAtTarget(false);
         setTargetReached(false);
         setCard(last.card);
+        // Back as it stood the moment before Send (plan-note §5.3).
+        if (last.gated) {
+          pendingMs.current = last.ms;
+          setPending(last.verdict);
+          setNoteText(last.note);
+          setNoteOpen(true);
+        } else if (last.note !== '') {
+          setPending(null);
+          setNoteText(last.note);
+          setNoteOpen(true);
+        } else {
+          clearNote();
+        }
         setUndone(last);
-        setRecentVerdict(null);
+        setHistory(historyRef.current.slice(0, -1));
       } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          // The queue closed: what it was closed with stands.
+          outcome = 'refused';
+          setHistory([]);
+          return;
+        }
         fail(err);
       }
     });
     return outcome;
-  }, [clearNote, fail, setCard, setProgress, setRecentVerdict, setUpcoming, token, withLock]);
+  }, [clearNote, fail, setCard, setHistory, setProgress, setUpcoming, token, withLock]);
 
   /** Keep going. `armed` is already spent, so this is the last time it shows. */
   const acknowledgeTarget = useCallback((): void => {
@@ -524,11 +573,13 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   }, []);
 
   const noteGating = pending !== null && noteOpen;
-  const noteLabel = noteGating
-    ? feedback === 'required'
-      ? 'Add a note (required)'
-      : 'Why? (optional)'
-    : 'Note (optional)';
+  // The label names the verdict the sheet is holding (plan-note §4.2).
+  const noteLabel =
+    noteGating && pending !== null
+      ? feedback === 'required'
+        ? `${verdictGerund(pending)} · add a note (required)`
+        : `${verdictGerund(pending)} · why? (optional)`
+      : 'Note (optional)';
 
   return {
     loading,
@@ -557,7 +608,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     stopAtTarget,
     stoppedAtTarget,
     resumeFromTarget,
-    recent,
+    recent: history.at(-1) ?? null,
     undo,
     undone,
   };

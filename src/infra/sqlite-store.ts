@@ -557,18 +557,24 @@ export class SqliteStore implements Store {
     return toJudgment(row);
   }
 
-  async deleteJudgmentIfRecent(
-    cardId: string,
-    reviewerId: string,
-    withinMs: number,
-    now: string,
-  ): Promise<boolean> {
-    // ISO-8601 UTC strings from `new Date().toISOString()` have a fixed width,
-    // so lexicographic comparison is chronological.
-    const bound = new Date(Date.parse(now) - withinMs).toISOString();
+  async deleteLatestJudgment(cardId: string, reviewerId: string): Promise<boolean> {
+    // One statement: the row goes only when it is this reviewer's newest
+    // judgment in the card's queue, so a stale client can never take back an
+    // older verdict (plan-note §5.1). No clock. Ids are random, so equal
+    // timestamps fall back to insertion order (rowid).
     const res = this.db
-      .prepare('DELETE FROM judgments WHERE card_id = ? AND reviewer_id = ? AND created_at >= ?')
-      .run(cardId, reviewerId, bound);
+      .prepare(
+        `DELETE FROM judgments
+         WHERE card_id = ? AND reviewer_id = ?
+           AND id = (
+             SELECT j.id FROM judgments j JOIN cards c ON c.id = j.card_id
+             WHERE j.reviewer_id = ?
+               AND c.queue_id = (SELECT queue_id FROM cards WHERE id = ?)
+             ORDER BY j.created_at DESC, j.rowid DESC
+             LIMIT 1
+           )`,
+      )
+      .run(cardId, reviewerId, reviewerId, cardId);
     return num(res.changes) > 0;
   }
 

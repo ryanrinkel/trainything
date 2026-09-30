@@ -313,18 +313,23 @@ describe('SqliteStore', () => {
     expect(await store.judgedCountForReviewer(q.id, rvA.id)).toBe(2);
   });
 
-  it('deletes a judgment only inside the undo window', async () => {
-    const { cards, rvC } = await seeded();
-    const at = '2026-09-09T12:00:04.000Z';
-    const now = '2026-09-09T12:00:05.000Z';
-    await store.insertJudgment(judgment(cards[2]!.id, rvC.id, 'accept', at));
-    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(true);
-    // Gone now, so a second attempt is a no-op.
-    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(false);
+  it("deletes a judgment only when it is the reviewer's newest in the queue", async () => {
+    const { cards, rvA, rvC } = await seeded();
+    // Same timestamp on purpose: insertion order breaks the tie.
+    await store.insertJudgment(judgment(cards[1]!.id, rvC.id));
+    await store.insertJudgment(judgment(cards[2]!.id, rvC.id, 'reject'));
 
-    // Too old to undo.
-    await store.insertJudgment(judgment(cards[2]!.id, rvC.id, 'accept', '2026-09-09T11:00:00.000Z'));
-    expect(await store.deleteJudgmentIfRecent(cards[2]!.id, rvC.id, 5_000, now)).toBe(false);
+    // Not the newest: refused, and nothing changes.
+    expect(await store.deleteLatestJudgment(cards[1]!.id, rvC.id)).toBe(false);
+    // The newest goes, however old it is (no clock).
+    expect(await store.deleteLatestJudgment(cards[2]!.id, rvC.id)).toBe(true);
+    expect(await store.deleteLatestJudgment(cards[2]!.id, rvC.id)).toBe(false);
+    // Now the one before it is the newest.
+    expect(await store.deleteLatestJudgment(cards[1]!.id, rvC.id)).toBe(true);
+    expect(await store.judgedCountForReviewer((await store.getCard(cards[0]!.id))!.queue_id, rvC.id)).toBe(0);
+    // Another reviewer's judgments are untouched.
+    expect(await store.deleteLatestJudgment(cards[1]!.id, rvA.id)).toBe(true);
+    expect(await store.deleteLatestJudgment(cards[0]!.id, rvA.id)).toBe(true);
   });
 
   it('counts a queue, ignoring reviewers who have not judged', async () => {

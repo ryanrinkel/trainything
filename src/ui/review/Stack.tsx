@@ -38,6 +38,13 @@ function offscreen(verdict: Verdict, width: number): { transform: string; opacit
   return { transform: `translate(${dir * width * 1.5}px, 40px) rotate(${dir * 22}deg)`, opacity: 1 };
 }
 
+/** Where a docked card rests: a third of the way out toward its verdict, stamp showing (§5.3). */
+function dockTransform(verdict: Verdict, width: number): string {
+  const dir = throwDirection(verdict);
+  if (dir === 0 || dir === null) return 'translate(0px, 24%)';
+  return `translate(${dir * width * 0.33}px, 0px) rotate(${prefersReducedMotion() ? 0 : dir * 8}deg)`;
+}
+
 interface Leaving {
   card: ReviewerCard;
   verdict: Verdict;
@@ -162,15 +169,27 @@ function StackCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
-  // An undo brings the card back in from the side it left (§5.7).
+  // An undo brings the card back in from the side it left (§5.7) -- to the
+  // dock when a note was gating it, so it stands as it did before Send
+  // (plan-note §5.3). The dock is set here, under the animation, so the
+  // docking effect below finds it already there and has nothing to move.
   useLayoutEffect(() => {
     const el = ref.current;
-    if (el === null || enterFrom === null || prefersReducedMotion()) return;
-    const to = offscreen(enterFrom.verdict, el.offsetWidth);
+    if (el === null || enterFrom === null) return;
+    const swipeMode = stack.mode === 'single' || stack.mode === 'pair';
+    const dock = docked !== null && swipeMode ? dockTransform(docked, el.offsetWidth) : null;
+    if (dock !== null) {
+      el.style.transition = 'none';
+      el.style.transformOrigin = '50% 100%';
+      el.style.transform = dock;
+      setStamps(el, throwDirection(docked!) ?? 0, 1, false);
+    }
+    if (prefersReducedMotion()) return;
+    const from = offscreen(enterFrom.verdict, el.offsetWidth);
     el.animate(
       [
-        { transform: to.transform, opacity: to.opacity },
-        { transform: 'none', opacity: 1 },
+        { transform: from.transform, opacity: from.opacity },
+        { transform: dock ?? 'none', opacity: 1 },
       ],
       { duration: SWIPE.springMs, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.1)' },
     );
@@ -188,13 +207,9 @@ function StackCard({
     if (docked !== null && swipeMode) {
       wasDocked.current = true;
       const dir = throwDirection(docked);
-      const w = el.offsetWidth;
       el.style.transition = `transform ${SWIPE.flyMs}ms cubic-bezier(0.2, 0.7, 0.3, 1)`;
       el.style.transformOrigin = '50% 100%';
-      el.style.transform =
-        dir === 0 || dir === null
-          ? 'translate(0px, 24%)'
-          : `translate(${dir * w * 0.33}px, 0px) rotate(${prefersReducedMotion() ? 0 : dir * 8}deg)`;
+      el.style.transform = dockTransform(docked, el.offsetWidth);
       setStamps(el, dir ?? 0, 1, true);
       return;
     }

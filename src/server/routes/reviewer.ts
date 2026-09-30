@@ -21,6 +21,7 @@ import { newId } from '../../core/ids.js';
 import {
   JoinRequestSchema,
   JudgeRequestSchema,
+  ConflictError,
   NotFoundError,
   ValidationError,
   type CardWithItems,
@@ -61,9 +62,6 @@ async function blobBody(deps: AppDeps, sha: string, start: number, end: number):
   const bytes = await deps.blobs.read(sha);
   return new Uint8Array(bytes.subarray(start, end + 1)).buffer;
 }
-
-/** Design §7.2: "a single-step undo, available for ~5 s after a judgment". */
-const UNDO_WINDOW_MS = 5_000;
 
 const UndoRequestSchema = z.object({ card_id: z.string().min(1) }).strict();
 
@@ -335,8 +333,12 @@ export function reviewerRoutes(deps: AppDeps): Hono {
     const { queue, reviewer } = await resolve(deps, c);
     if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
 
+    // Plan-note §5.1: no clock. A reviewer may take back their newest
+    // judgment in an open queue, one step at a time; a closed queue keeps
+    // what it was closed with.
+    if (queue.status === 'closed') throw new ConflictError('queue is closed');
     const req = UndoRequestSchema.parse(await jsonBody(c));
-    const ok = await deps.store.deleteJudgmentIfRecent(req.card_id, reviewer.id, UNDO_WINDOW_MS, nowIso(deps));
+    const ok = await deps.store.deleteLatestJudgment(req.card_id, reviewer.id);
     const body: UndoResponse = { ok, progress: await progressFor(deps, queue, reviewer.id) };
     return c.json(body);
   });

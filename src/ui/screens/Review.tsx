@@ -13,11 +13,15 @@
  *   select          the same chips, toggling; Done (n) or None of these
  *   match           two columns; tap a line, tap a name; Done (k of n)
  *
- * Everywhere: S = skip, N = open a note, Enter = send the note (Shift+Enter is
- * a newline), ? = show the intro again, Escape = close the intro or the note,
- * Z = undo (App.tsx owns that one, so it works from the Done screen too).
- * In select and match Enter is Done when the caret is not in the note field --
- * the confirm the CAPTCHA precedent asks for.
+ * Everywhere: S = skip, N = open a note, ? = show the intro again, Escape =
+ * close the intro or the note, Z = undo (App.tsx owns that one, so it works
+ * from the Done screen too). Enter in the note field only finishes typing
+ * (NoteSheet.tsx handles it there; plan-note §4.1), so no key on a keyboard
+ * ever throws a card. In select and match Enter is Done when nothing else has
+ * the key -- the confirm the CAPTCHA precedent asks for.
+ *
+ * The row under the card holds the note on the left -- "Add a note", or the
+ * first words of a hidden one -- and the undo on the right (plan-note §5.2).
  *
  * The screen is exactly the visible viewport and never scrolls as a whole:
  * the header, the prompt and the controls keep their height and the card
@@ -41,7 +45,7 @@ import { IconCheck, IconPencil } from '../review/icons.js';
 import { NoteSheet } from '../review/NoteSheet.js';
 import { Prompt } from '../review/Prompt.js';
 import { Stack } from '../review/Stack.js';
-import { verdictWord } from '../review/UndoToast.js';
+import { verdictWord } from '../review/UndoControl.js';
 import { useChipSelection, useMatchSelection } from '../useSelection.js';
 import { useKeys } from '../useKeys.js';
 import type { JudgeFlow } from '../useJudgeFlow.js';
@@ -73,15 +77,15 @@ export function Review({
   introOpen,
   onOpenIntro,
   onCloseIntro,
-  toast,
+  undoControl,
 }: {
   meta: ReviewerQueueMeta;
   flow: JudgeFlow;
   introOpen: boolean;
   onOpenIntro: () => void;
   onCloseIntro: () => void;
-  /** the undo toast (App owns undo); it sits at the foot of the stage */
-  toast: ReactNode;
+  /** the undo control (App owns undo); it sits in the row under the card */
+  undoControl: ReactNode;
 }) {
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
   const mode = meta.mode;
@@ -146,10 +150,11 @@ export function Review({
         flow.acknowledgeTarget();
         return;
       }
-      // The note field submits the note; Shift+Enter stays a newline.
-      if (typingNote()) {
-        event.preventDefault();
-        flow.sendNote();
+      // The note field handles its own Enter and never sends from it; a
+      // focused button in the sheet (Send, after Enter finished typing) does
+      // what it says, and nothing else does it too.
+      const target = event.target;
+      if (event.defaultPrevented || typingNote() || (target instanceof HTMLElement && target.closest('.rv-sheet') !== null)) {
         return;
       }
       if (locked) return;
@@ -200,10 +205,12 @@ export function Review({
   // A polite word for each verdict and where the reviewer now is (§5.5).
   const [spoken, setSpoken] = useState('');
   const { judged, total, target } = flow.progress;
+  const heard = useRef(0);
   useEffect(() => {
-    if (flow.recent === null) return;
+    // Only when a new verdict lands, not when an undo uncovers an older one.
+    if (flow.recent === null || flow.recent.seq <= heard.current) return;
+    heard.current = flow.recent.seq;
     setSpoken(`${verdictWord(flow.recent.verdict)}. Card ${Math.min(judged + 1, total)} of ${total}.`);
-    // Only when a new verdict lands.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flow.recent?.seq]);
   useEffect(() => {
@@ -330,17 +337,30 @@ export function Review({
             Swipe, or tap the buttons
           </p>
         ) : null}
-        {/* A docked card is a decision in progress: the last one's toast would talk over it. */}
-        {flow.noteGating ? null : toast}
       </section>
 
       <div className="rv-below">
         {flow.canAddNote && !flow.noteOpen && !flow.targetReached ? (
-          <button type="button" className="rv-addnote" onClick={flow.openNote} disabled={card === null}>
+          <button
+            type="button"
+            className={`rv-addnote${flow.noteText.trim() === '' ? '' : ' has-note'}`}
+            onClick={flow.openNote}
+            disabled={card === null}
+          >
             <IconPencil />
-            Add a note
+            {flow.noteText.trim() === '' ? (
+              'Add a note'
+            ) : (
+              // A hidden note is still armed, so it stays in sight (plan-note §4.3).
+              <>
+                <span className="rv-addnote-text">{`“${flow.noteText.trim()}”`}</span>
+                <span className="rv-addnote-edit">· edit</span>
+              </>
+            )}
           </button>
         ) : null}
+        {/* A docked card is a decision in progress: the last one's word would talk over it. */}
+        {flow.noteGating || flow.targetReached ? null : undoControl}
       </div>
 
       {flow.noteOpen && !flow.targetReached ? <NoteSheet flow={flow} noteRef={noteRef} /> : null}

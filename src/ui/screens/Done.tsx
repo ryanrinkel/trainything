@@ -6,6 +6,7 @@
  * leaves the browser: it is the reviewer stopping at their own soft goal while
  * the queue still has cards, so it is the one ending that offers a way back.
  */
+import type { ReactNode } from 'react';
 import type { DoneReason } from '../../core/model.js';
 import { IconCheck } from '../review/icons.js';
 
@@ -24,12 +25,15 @@ export function Done({
   judged,
   title,
   onKeepGoing,
+  undo,
 }: {
   reason: DoneView;
   judged: number;
   title: string;
   /** only for `target`: back into the loop, no request */
   onKeepGoing?: (() => void) | undefined;
+  /** the undo control: the last card can be taken back from here too */
+  undo?: ReactNode;
 }) {
   return (
     <main className="screen done">
@@ -56,6 +60,7 @@ export function Done({
         )}
 
         <p className="muted">You can close this page.</p>
+        {undo ? <div className="done-undo">{undo}</div> : null}
       </div>
     </main>
   );

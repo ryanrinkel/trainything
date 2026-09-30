@@ -13,9 +13,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { JoinRequest, ReviewerQueueMeta } from '../core/model.js';
 import { ApiError, getMeta, join as apiJoin, tokenFromLocation } from './api.js';
 import { Done } from './screens/Done.js';
-import { IntroSheet } from './screens/Intro.js';
+import { howItWorks, IntroSheet } from './screens/Intro.js';
 import { Landing } from './screens/Landing.js';
-import { UndoToast } from './review/UndoToast.js';
+import { UndoControl } from './review/UndoControl.js';
 import { Review } from './screens/Review.js';
 import { useJudgeFlow } from './useJudgeFlow.js';
 import { useKeys } from './useKeys.js';
@@ -88,10 +88,10 @@ export function App() {
 
   // Undo lives up here, not in the review screen, so the last card of a queue
   // can be taken back from the Done screen too.
-  const [late, setLate] = useState(0);
+  const [refused, setRefused] = useState(0);
   const undo = useCallback((): void => {
     void flow.undo().then((outcome) => {
-      if (outcome === 'late') setLate((n) => n + 1);
+      if (outcome === 'refused') setRefused((n) => n + 1);
     });
   }, [flow]);
   useKeys(
@@ -192,6 +192,7 @@ export function App() {
           judged={flow.progress.judged}
           title={meta.title}
           onKeepGoing={flow.done === null ? flow.resumeFromTarget : undefined}
+          undo={<UndoControl recent={flow.recent} refused={refused} onUndo={undo} />}
         />
       ) : (
         <Review
@@ -200,18 +201,17 @@ export function App() {
           introOpen={introOpen}
           onOpenIntro={() => setIntroOpen(true)}
           onCloseIntro={() => setIntroOpen(false)}
-          toast={<UndoToast recent={flow.recent} late={late} onUndo={undo} />}
+          undoControl={<UndoControl recent={flow.recent} refused={refused} onUndo={undo} />}
         />
       )}
 
-      {/* On the review screen the toast sits in the stage, above the note and
-          the controls; here it only covers the Done screen's last card. */}
-      {started && (flow.done !== null || flow.stoppedAtTarget) ? (
-        <UndoToast recent={flow.recent} late={late} onUndo={undo} />
-      ) : null}
-
       {introOpen && started ? (
-        <IntroSheet title={meta.title} intro={meta.intro} onClose={() => setIntroOpen(false)} />
+        <IntroSheet
+          title={meta.title}
+          intro={meta.intro}
+          howTo={howItWorks(meta)}
+          onClose={() => setIntroOpen(false)}
+        />
       ) : null}
     </>
   );

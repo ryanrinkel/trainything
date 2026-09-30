@@ -688,15 +688,35 @@ describe('reviewer routes', () => {
     expect(served.card.id).toBe(cardId);
   });
 
-  it('refuses an undo after the window has passed', async () => {
-    const { token, cards } = await seedQueue({ id: 'q_late', refs: ['s001'], texts: [] });
+  it('undoes with no clock, newest first, one step at a time', async () => {
+    const { token, cards } = await seedQueue({ id: 'q_back', refs: ['s001', 's002', 's003'], texts: [] });
+    const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
+    for (const card of cards) {
+      const res = await post(`/api/r/${token}/judge`, { card_id: card.id, verdict: 'accept' }, cookie);
+      expect(res.status).toBe(200);
+    }
+
+    // An hour on, the newest still comes back.
+    clock = new Date(clock.getTime() + 3_600_000);
+    // Not the newest: refused, nothing changes.
+    const older = await post(`/api/r/${token}/undo`, { card_id: cards[0]?.id }, cookie);
+    expect(await older.json()).toEqual({ ok: false, progress: { judged: 3, total: 3, target: null } });
+
+    const first = await post(`/api/r/${token}/undo`, { card_id: cards[2]?.id }, cookie);
+    expect(await first.json()).toEqual({ ok: true, progress: { judged: 2, total: 3, target: null } });
+    const second = await post(`/api/r/${token}/undo`, { card_id: cards[1]?.id }, cookie);
+    expect(await second.json()).toEqual({ ok: true, progress: { judged: 1, total: 3, target: null } });
+  });
+
+  it('refuses an undo on a closed queue', async () => {
+    const { token, cards } = await seedQueue({ id: 'q_shut', refs: ['s001'], texts: [] });
     const { cookie } = await join(token, { name: 'Ana', email: 'ana@example.com' });
     await post(`/api/r/${token}/judge`, { card_id: cards[0]?.id, verdict: 'accept' }, cookie);
+    await store.closeQueue('q_shut', clock.toISOString());
 
-    clock = new Date(clock.getTime() + 6_000);
     const res = await post(`/api/r/${token}/undo`, { card_id: cards[0]?.id }, cookie);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: false, progress: { judged: 1, total: 1, target: null } });
+    expect(res.status).toBe(409);
+    expect(await store.judgedCountForReviewer('q_shut', (await store.reviewersForQueue('q_shut'))[0]!.id)).toBe(1);
   });
 
   // --- 12. queue prompt and target -----------------------------------------

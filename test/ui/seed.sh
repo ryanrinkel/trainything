@@ -55,6 +55,14 @@ $T add cover test/fixtures/sprites >/dev/null
 # the gesture gate's own queues, so its verdicts are the only ones there
 $T create --title "Swipe" --slug swipe --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null
 $T add swipe test/fixtures/sprites >/dev/null
+# the note and undo gates' own queues (plan-note §6, gates N1 and N2): batch-07's
+# shape -- single mode, feedback on_reject -- plus the other feedback modes
+for spec in "note-why:on_reject" "note-req:required" "note-opt:optional" "back:on_reject" "back-opt:optional" "shut:on_reject"; do
+  $T create --title "Batch 07 Mira sprites" --slug "${spec%%:*}" --feedback "${spec##*:}" --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null
+  $T add "${spec%%:*}" test/fixtures/sprites >/dev/null
+done
+$T create --title "What is Peter doing? (note)" --slug note-select --mode select --feedback optional --identity anonymous --options "joke:A joke,taunt:A taunt,promise:A promise" --prompt "What is Peter doing in this line?" --order fixed >/dev/null
+$T add note-select test/fixtures/sprites >/dev/null
 if command -v ffmpeg >/dev/null; then
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=4:size=320x240:rate=15 -c:v libvpx -b:v 200k "$FX/clip.webm"
   printf '%s\n' "{\"ref\":\"v01\",\"items\":[{\"kind\":\"video\",\"src\":\"$FX/clip.webm\"}]}" > "$FX/video.jsonl"

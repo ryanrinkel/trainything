@@ -131,3 +131,28 @@ export function same(actual, expected, what) {
   const e = JSON.stringify(expected);
   if (a !== e) fail(`${what}: got ${a}, wanted ${e}`);
 }
+
+/** Type a note into the open note field, as a reviewer would (plan-note gate N1). */
+export async function typeNote(page, text) {
+  const field = page.locator('#note-field');
+  await field.waitFor();
+  await field.focus();
+  await page.keyboard.type(text);
+}
+
+/** The element that has focus: its tag, its classes and its text. */
+export function focused(page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    return el ? { tag: el.tagName, cls: el.className, text: el.textContent ?? '' } : null;
+  });
+}
+
+/** Wait until the card `id` is on top again (an undo landed). */
+export async function waitForTop(page, id, what) {
+  try {
+    await page.waitForFunction((want) => document.querySelector('.rv-card.is-top')?.dataset.card === want, id, { timeout: 3000 });
+  } catch {
+    fail(`${what}: card ${id} is not on top`);
+  }
+}

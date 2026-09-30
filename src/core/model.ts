@@ -651,7 +651,7 @@ export interface JudgeResponse {
 
 /** POST /api/r/:token/undo */
 export interface UndoResponse {
-  /** false when the window had passed (or there was nothing to undo) */
+  /** false when the card's judgment is not this reviewer's newest in the queue (or there is none) */
   ok: boolean;
   progress: ReviewerProgress;
 }

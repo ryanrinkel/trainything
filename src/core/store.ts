@@ -82,8 +82,11 @@ export interface Store {
   // --- judgments ----------------------------------------------------------
   /** Throws DuplicateJudgmentError on a second judgment for (card, reviewer). */
   insertJudgment(j: NewJudgment): Promise<Judgment>;
-  /** Deletes the judgment if created within `withinMs` of `now`. Returns true if deleted. */
-  deleteJudgmentIfRecent(cardId: string, reviewerId: string, withinMs: number, now: string): Promise<boolean>;
+  /**
+   * Deletes the reviewer's judgment of the card only when it is their newest
+   * judgment in that card's queue. Returns true if deleted.
+   */
+  deleteLatestJudgment(cardId: string, reviewerId: string): Promise<boolean>;
   judgmentsForQueue(queueId: string): Promise<Judgment[]>;
   judgedCountForReviewer(queueId: string, reviewerId: string): Promise<number>;
   countsForQueue(queueId: string): Promise<QueueCounts>;
