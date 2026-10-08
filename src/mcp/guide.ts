@@ -178,6 +178,8 @@ many judged it) and \`agreement\`, so \`n: 1, agreement: 1.0\` is one opinion, n
   the user the old link is dead and give them the new one.
 - **Media over 20 MB per item** is slow to load over the tunnel. Downscale first when you can.
 - **\`get_results\` without \`out\` returns the whole document.** Read \`summary\` first.
+- **ComfyUI users have a node pack** (\`comfyui-trainything\`, installed into \`custom_nodes/\`). The queue it
+  makes is an ordinary queue, so \`get_results\` with \`summary\` and \`labels\` work on it unchanged.
 
 ## Worked example — a folder of images
 
