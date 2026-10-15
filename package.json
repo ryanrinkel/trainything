@@ -1,8 +1,29 @@
 {
   "name": "trainything",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent.",
-  "license": "MIT",
+  "keywords": [
+    "review",
+    "human-in-the-loop",
+    "labeling",
+    "annotation",
+    "evaluation",
+    "queue",
+    "phone",
+    "comfyui",
+    "mcp",
+    "agent"
+  ],
+  "homepage": "https://trainything.ryanrinkel.online",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ryanrinkel/trainything.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ryanrinkel/trainything/issues"
+  },
+  "author": "Ryan Rinkel",
+  "license": "FSL-1.1-MIT",
   "type": "module",
   "bin": {
     "trainything": "dist/cli.js"
