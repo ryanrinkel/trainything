@@ -22,7 +22,8 @@ function Body({ item, expanded }: { item: ReviewerItem; expanded: boolean }) {
   if (item.kind === 'text') {
     return <p className={`match-text${expanded ? ' match-text-open' : ''}`}>{item.text ?? ''}</p>;
   }
-  if (item.kind === 'image') return <ImageItem item={item} />;
+  // A tap anywhere on a line places it, its image included: no light box here.
+  if (item.kind === 'image') return <ImageItem item={item} inspect={false} />;
   if (item.kind === 'audio' && item.media_url !== null) {
     return <audio controls preload="metadata" src={item.media_url} onClick={(e) => e.stopPropagation()} />;
   }

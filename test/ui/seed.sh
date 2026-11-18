@@ -63,6 +63,17 @@ for spec in "note-why:on_reject" "note-req:required" "note-opt:optional" "back:o
 done
 $T create --title "What is Peter doing? (note)" --slug note-select --mode select --feedback optional --identity anonymous --options "joke:A joke,taunt:A taunt,promise:A promise" --prompt "What is Peter doing in this line?" --order fixed >/dev/null
 $T add note-select test/fixtures/sprites >/dev/null
+# the light box gate's own queues (plan-lightbox §4, gate L1): sprites, two
+# images side by side, and an image stacked over a line, where a tap picks
+for slug in lightbox lightbox-mouse; do
+  $T create --title "Batch 07 sprites" --slug "$slug" --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null
+  $T add "$slug" test/fixtures/sprites >/dev/null
+done
+$T create --title "Which is more on-model?" --slug lightbox-pairs --mode pair --identity anonymous --order fixed --prompt "Which is more on-model?" >/dev/null
+$T add lightbox-pairs --manifest test/fixtures/pairs/pairs.jsonl >/dev/null
+printf '%s\n' "{\"ref\":\"ip01\",\"items\":[{\"kind\":\"image\",\"src\":\"$ROOT/test/fixtures/pairs/p1.png\",\"ref\":\"a\"},{\"kind\":\"text\",\"text\":\"Mira, in her travelling cloak.\",\"ref\":\"b\"}]}" > "$FX/ipairs.jsonl"
+$T create --title "Which shows Mira?" --slug lightbox-stacked --mode pair --identity anonymous --order fixed --prompt "Which shows Mira?" >/dev/null
+$T add lightbox-stacked --manifest "$FX/ipairs.jsonl" >/dev/null
 if command -v ffmpeg >/dev/null; then
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=4:size=320x240:rate=15 -c:v libvpx -b:v 200k "$FX/clip.webm"
   printf '%s\n' "{\"ref\":\"v01\",\"items\":[{\"kind\":\"video\",\"src\":\"$FX/clip.webm\"}]}" > "$FX/video.jsonl"

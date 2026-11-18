@@ -22,10 +22,10 @@ import { ImageItem } from './Image.js';
 import { TextItem } from './Text.js';
 import { VideoItem } from './Video.js';
 
-function One({ item, fit = false }: { item: ReviewerItem; fit?: boolean }) {
+function One({ item, fit = false, inspect = true }: { item: ReviewerItem; fit?: boolean; inspect?: boolean }) {
   switch (item.kind) {
     case 'image':
-      return <ImageItem item={item} fit={fit} />;
+      return <ImageItem item={item} fit={fit} inspect={inspect} />;
     case 'text':
       return <TextItem item={item} />;
     case 'audio':
@@ -110,8 +110,8 @@ export function Media({
                     tabIndex: -1,
                     'aria-label': `Pick ${label}`,
                     onClick: (event: MouseEvent<HTMLElement>) => {
-                      // A player's own controls, a link or a zoom keep their taps.
-                      if ((event.target as HTMLElement).closest('video, audio, a, button, .zoomed')) return;
+                      // A player's own controls and a link keep their taps.
+                      if ((event.target as HTMLElement).closest('video, audio, a, button')) return;
                       onPick(index === 0 ? 'a' : 'b');
                     },
                   }
@@ -119,7 +119,8 @@ export function Media({
             >
               <figcaption className="pair-label">{label}</figcaption>
               <div className="pair-body">
-                <One item={item} fit={fit} />
+                {/* the whole side is the button here: a tap on its image picks, it does not inspect */}
+                <One item={item} fit={fit} inspect={!pickable} />
               </div>
             </figure>
           );

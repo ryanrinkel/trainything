@@ -12,7 +12,7 @@
  * (the flow may be busy) -- if not, the card springs back.
  *
  * What never starts a drag (§5.4): the controls inside the card (players,
- * links, buttons), a zoomed image, a secondary mouse button, and a touch whose
+ * links, buttons), a secondary mouse button, and a touch whose
  * first 8 px are more vertical than sideways -- that one belongs to the
  * browser, which scrolls long text (`touch-action: pan-y` on the card).
  */
@@ -37,7 +37,7 @@ export interface SwipeOptions {
   onStart?: () => void;
 }
 
-const NO_DRAG = 'button, a, input, textarea, select, video, audio, [data-no-swipe], .zoomed';
+const NO_DRAG = 'button, a, input, textarea, select, video, audio, [data-no-swipe]';
 
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -169,7 +169,8 @@ export function useSwipe(ref: RefObject<HTMLElement | null>, options: SwipeOptio
       if (was.dragging) springBack(el);
     };
 
-    // The click that ends a mouse drag must not also zoom the image under it.
+    // The click that ends a mouse drag must not also open the light box on
+    // the image under it.
     const onClick = (event: MouseEvent): void => {
       if (!swallowClick) return;
       swallowClick = false;

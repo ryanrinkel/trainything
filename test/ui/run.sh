@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # The reviewer UI gates (plan-queue-ui §6: U1 layout, U2 prefetch, U3 swipe,
-# U4 undo; plan-note §6: N1 the key that only types, N2 the way back) in
+# U4 undo; plan-note §6: N1 the key that only types, N2 the way back;
+# plan-lightbox §4: L1 the light box) in
 # headless Chromium against a throwaway daemon.
 #
 #   pnpm test:ui                 # build, seed, run every gate
@@ -29,7 +30,7 @@ trap cleanup EXIT
 pnpm build >/dev/null
 bash test/ui/seed.sh
 GATES=("$@")
-[ ${#GATES[@]} -gt 0 ] || GATES=(gate-u1.mjs gate-u2.mjs gate-u3.mjs gate-u4.mjs gate-n1.mjs gate-n2.mjs)
+[ ${#GATES[@]} -gt 0 ] || GATES=(gate-u1.mjs gate-u2.mjs gate-u3.mjs gate-u4.mjs gate-n1.mjs gate-n2.mjs gate-l1.mjs)
 for gate in "${GATES[@]}"; do
   node "test/ui/$gate" "$TRAINYTHING_URL"
 done

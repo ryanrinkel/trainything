@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JoinRequest, ReviewerQueueMeta } from '../core/model.js';
 import { ApiError, getMeta, join as apiJoin, tokenFromLocation } from './api.js';
+import { useLightboxOpen } from './media/Lightbox.js';
 import { Done } from './screens/Done.js';
 import { howItWorks, IntroSheet } from './screens/Intro.js';
 import { Landing } from './screens/Landing.js';
@@ -94,6 +95,7 @@ export function App() {
       if (outcome === 'refused') setRefused((n) => n + 1);
     });
   }, [flow]);
+  const lightboxOpen = useLightboxOpen();
   useKeys(
     {
       z: (event) => {
@@ -102,7 +104,7 @@ export function App() {
         undo();
       },
     },
-    started,
+    started && !lightboxOpen,
   );
 
   useViewportBox();

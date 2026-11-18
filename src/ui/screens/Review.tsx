@@ -15,7 +15,8 @@
  *
  * Everywhere: S = skip, N = open a note, ? = show the intro again, Escape =
  * close the intro or the note, Z = undo (App.tsx owns that one, so it works
- * from the Done screen too). Enter in the note field only finishes typing
+ * from the Done screen too). None of them fire while an image is open in the
+ * light box, whose Escape only closes it. Enter in the note field only finishes typing
  * (NoteSheet.tsx handles it there; plan-note §4.1), so no key on a keyboard
  * ever throws a card. In select and match Enter is Done when nothing else has
  * the key -- the confirm the CAPTCHA precedent asks for.
@@ -38,6 +39,7 @@ import type { ReactNode } from 'react';
 import type { ReviewerCard, ReviewerQueueMeta, Verdict } from '../../core/model.js';
 import { Chips, keyForIndex } from '../controls/Chips.js';
 import { MatchBoard } from '../controls/MatchBoard.js';
+import { useLightboxOpen } from '../media/Lightbox.js';
 import { Media } from '../media/Media.js';
 import { progressLabel } from '../progress.js';
 import { ControlsBar } from '../review/ControlsBar.js';
@@ -200,7 +202,10 @@ export function Review({
     });
   }
 
-  useKeys(keys);
+  // An open light box owns the keyboard: Escape closes it and nothing else
+  // (plan-lightbox §4 step 5).
+  const lightboxOpen = useLightboxOpen();
+  useKeys(keys, !lightboxOpen);
 
   // A polite word for each verdict and where the reviewer now is (§5.5).
   const [spoken, setSpoken] = useState('');

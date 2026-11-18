@@ -1,5 +1,5 @@
 /**
- * Image item (design 7.4): fit the viewport, preserve aspect, tap to zoom.
+ * Image item (design 7.4): fit the viewport, preserve aspect, tap to inspect.
  *
  * Pixel-art mode turns on by itself for small sprites (natural width <= 256)
  * or when the caller set `meta.pixel_art`, because scaling those smooth is the
@@ -9,34 +9,40 @@
  * `fit` is the reviewer's card (plan-queue-ui §4.3): the image fills the box
  * it is given, up as well as down, over a checkerboard that shows
  * transparency. Pixel art scales by the largest whole number that fits so no
- * pixel is blurred or uneven. While zoomed, the box scrolls and a drag pans
- * the image instead of swiping the card. Without `fit` (the owner's pages,
- * the match board) the image keeps its old, natural-size-or-smaller rules.
+ * pixel is blurred or uneven. Without `fit` (the owner's pages, the match
+ * board) the image keeps its old, natural-size-or-smaller rules.
+ *
+ * A tap opens the image full screen in the light box (Lightbox.tsx,
+ * plan-lightbox). `inspect={false}` turns that off where the tap already
+ * means something else: a stacked pair, where the whole side is the button
+ * that picks it, and a match line, which a tap places.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReviewerItem } from '../../core/model.js';
 import { isPixelArt, pixelScale } from '../fit.js';
+import { Lightbox } from './Lightbox.js';
 
 interface Size {
   w: number;
   h: number;
 }
 
-export function ImageItem({ item, fit = false }: { item: ReviewerItem; fit?: boolean }) {
-  const [zoomed, setZoomed] = useState(false);
+const INSPECT_TITLE = 'Tap to inspect';
+
+export function ImageItem({ item, fit = false, inspect = true }: { item: ReviewerItem; fit?: boolean; inspect?: boolean }) {
+  const [open, setOpen] = useState(false);
   const pixelated = isPixelArt(item.width, item.meta);
 
   if (item.media_url === null) {
     return <p className="media-missing">This image is missing.</p>;
   }
 
-  if (fit) return <FittedImage item={item} src={item.media_url} pixelated={pixelated} />;
+  if (fit) return <FittedImage item={item} src={item.media_url} pixelated={pixelated} inspect={inspect} />;
 
   return (
     <div
-      className={`image-stage${zoomed ? ' zoomed' : ''}`}
-      onClick={() => setZoomed((z) => !z)}
-      title={zoomed ? 'Tap to zoom out' : 'Tap to zoom'}
+      className={`image-stage${inspect ? ' inspectable' : ''}`}
+      {...(inspect ? { onClick: () => setOpen(true), title: INSPECT_TITLE } : {})}
     >
       <img
         className={pixelated ? 'pixelated' : undefined}
@@ -44,19 +50,40 @@ export function ImageItem({ item, fit = false }: { item: ReviewerItem; fit?: boo
         alt={item.ref}
         draggable={false}
       />
+      {open ? (
+        <Lightbox
+          src={item.media_url}
+          alt={item.ref}
+          pixelated={pixelated}
+          natural={naturalOf(item)}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }
 
-function FittedImage({ item, src, pixelated }: { item: ReviewerItem; src: string; pixelated: boolean }) {
+function naturalOf(item: ReviewerItem): Size | null {
+  return item.width !== null && item.height !== null && item.width > 0 && item.height > 0
+    ? { w: item.width, h: item.height }
+    : null;
+}
+
+function FittedImage({
+  item,
+  src,
+  pixelated,
+  inspect,
+}: {
+  item: ReviewerItem;
+  src: string;
+  pixelated: boolean;
+  inspect: boolean;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Size | null>(null);
-  const [natural, setNatural] = useState<Size | null>(
-    item.width !== null && item.height !== null && item.width > 0 && item.height > 0
-      ? { w: item.width, h: item.height }
-      : null,
-  );
-  const [zoomed, setZoomed] = useState(false);
+  const [natural, setNatural] = useState<Size | null>(() => naturalOf(item));
+  const [open, setOpen] = useState(false);
 
   useLayoutEffect(() => {
     const el = boxRef.current;
@@ -83,40 +110,25 @@ function FittedImage({ item, src, pixelated }: { item: ReviewerItem; src: string
     const scale = k ?? Math.min(bw / natural.w, bh / natural.h);
     if (scale > 0) size = { w: Math.floor(natural.w * scale), h: Math.floor(natural.h * scale) };
   }
-  const zoom = zoomed ? 2 : 1;
-
-  const toggle = (): void => {
-    setZoomed((z) => {
-      const next = !z;
-      // Open the zoom on the middle of the image rather than its corner.
-      requestAnimationFrame(() => {
-        const el = boxRef.current;
-        if (el === null) return;
-        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-        el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
-      });
-      return next;
-    });
-  };
 
   return (
     <div
       ref={boxRef}
-      className={`fit-stage${zoomed ? ' zoomed' : ''}`}
-      onClick={toggle}
-      title={zoomed ? 'Tap to zoom out' : 'Tap to zoom'}
+      className={`fit-stage${inspect ? ' inspectable' : ''}`}
+      {...(inspect ? { onClick: () => setOpen(true), title: INSPECT_TITLE } : {})}
     >
       <img
         className={pixelated ? 'pixelated' : undefined}
         src={src}
         alt={item.ref}
         draggable={false}
-        style={size === null ? { visibility: natural === null ? 'hidden' : 'visible' } : { width: size.w * zoom, height: size.h * zoom }}
+        style={size === null ? { visibility: natural === null ? 'hidden' : 'visible' } : { width: size.w, height: size.h }}
         onLoad={(event) => {
           const img = event.currentTarget;
           if (natural === null && img.naturalWidth > 0) setNatural({ w: img.naturalWidth, h: img.naturalHeight });
         }}
       />
+      {open ? <Lightbox src={src} alt={item.ref} pixelated={pixelated} natural={natural} onClose={() => setOpen(false)} /> : null}
     </div>
   );
 }
