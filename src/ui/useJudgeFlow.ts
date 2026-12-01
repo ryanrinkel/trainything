@@ -456,6 +456,11 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     if (!active) return;
     if (card !== null || done !== null) return;
     if (lock.current) return;
+    // A verdict on the last card leaves `card` null until its answer lands,
+    // and that answer is what says "done". Asking `next` here as well races
+    // it: over a slow link the `next` can reach the server before the verdict
+    // does and hand the same card back, which then replaces the Done screen.
+    if (inFlight.current > 0) return;
     void withLock(fetchNext);
   }, [active, card, done, fetchNext, withLock]);
 

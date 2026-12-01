@@ -30,7 +30,7 @@ trap cleanup EXIT
 pnpm build >/dev/null
 bash test/ui/seed.sh
 GATES=("$@")
-[ ${#GATES[@]} -gt 0 ] || GATES=(gate-u1.mjs gate-u2.mjs gate-u3.mjs gate-u4.mjs gate-n1.mjs gate-n2.mjs gate-l1.mjs)
+[ ${#GATES[@]} -gt 0 ] || GATES=(gate-u1.mjs gate-u2.mjs gate-u3.mjs gate-u4.mjs gate-n1.mjs gate-n2.mjs gate-l1.mjs gate-e1.mjs)
 for gate in "${GATES[@]}"; do
   node "test/ui/$gate" "$TRAINYTHING_URL"
 done
