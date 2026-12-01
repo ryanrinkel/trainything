@@ -209,6 +209,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       project: config.project ?? path.basename(process.cwd()),
       title: config.title,
       intro: config.intro ?? null,
+      outro: config.outro ?? null,
       mode: config.mode,
       feedback: config.feedback,
       identity: config.identity,
@@ -568,6 +569,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const update: QueueUpdate = {};
     if (patch.title !== undefined) update.title = patch.title;
     if (patch.intro !== undefined) update.intro = patch.intro;
+    if (patch.outro !== undefined) update.outro = patch.outro;
     if (patch.prompt !== undefined) update.prompt = patch.prompt;
     if (patch.feedback !== undefined) update.feedback = patch.feedback;
     if (patch.identity !== undefined) update.identity = patch.identity;

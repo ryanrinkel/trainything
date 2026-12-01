@@ -18,6 +18,7 @@ function newQueue(over: Partial<NewQueue> = {}): NewQueue {
     project: 'sprites',
     title: 'Batch 07',
     intro: null,
+    outro: null,
     mode: 'single',
     feedback: 'optional',
     identity: 'name_email',

@@ -193,6 +193,7 @@ export function App() {
           reason={flow.done ?? 'target'}
           judged={flow.progress.judged}
           title={meta.title}
+          outro={meta.outro}
           onKeepGoing={flow.done === null ? flow.resumeFromTarget : undefined}
           undo={<UndoControl recent={flow.recent} refused={refused} onUndo={undo} />}
         />

@@ -136,4 +136,8 @@ export const MIGRATIONS: Migration[] = [
   ALTER TABLE cards  ADD COLUMN options_json TEXT;
   ALTER TABLE items  ADD COLUMN side TEXT;
   `,
+  // 007 — the sign-off (2026-11-18): markdown the owner writes for the Done
+  // screen, the mirror of `intro`. Nullable, so every older queue keeps the
+  // stock thank-you.
+  `ALTER TABLE queues ADD COLUMN outro TEXT;`,
 ];

@@ -143,6 +143,8 @@ export const QueueConfigSchema = z
   .object({
     title: z.string().min(1),
     intro: z.string().optional(),
+    /** The sign-off: markdown shown on the Done screen once a reviewer has finished ("Expect results by tomorrow."). */
+    outro: z.string().optional(),
     mode: z.enum(MODES).default('single'),
     feedback: z.enum(FEEDBACKS).default('optional'),
     identity: z.enum(IDENTITIES).default('name_email'),
@@ -184,6 +186,8 @@ export interface Queue {
   project: string;
   title: string;
   intro: string | null;
+  /** The sign-off shown on the Done screen (config `outro`). */
+  outro: string | null;
   mode: Mode;
   feedback: Feedback;
   identity: Identity;
@@ -502,6 +506,7 @@ export const QueuePatchSchema = z
   .object({
     title: z.string().trim().min(1).optional(),
     intro: z.string().nullable().optional(),
+    outro: z.string().nullable().optional(),
     prompt: z.string().trim().min(1).nullable().optional(),
     feedback: z.enum(FEEDBACKS).optional(),
     identity: z.enum(IDENTITIES).optional(),
@@ -526,7 +531,7 @@ export type QueuePatch = z.infer<typeof QueuePatchSchema>;
 export type QueueUpdate = Partial<
   Pick<
     Queue,
-    'title' | 'intro' | 'prompt' | 'feedback' | 'identity' | 'target' | 'completion' | 'mode' | 'order' | 'options'
+    'title' | 'intro' | 'outro' | 'prompt' | 'feedback' | 'identity' | 'target' | 'completion' | 'mode' | 'order' | 'options'
   >
 >;
 
@@ -595,6 +600,8 @@ export interface ReviewerQueueMeta {
   queue_id: string;
   title: string;
   intro: string | null;
+  /** the owner's sign-off for the Done screen, or null */
+  outro: string | null;
   mode: Mode;
   feedback: Feedback;
   identity: Identity;

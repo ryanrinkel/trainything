@@ -218,6 +218,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
       queue_id: queue.id,
       title: queue.title,
       intro: queue.intro,
+      outro: queue.outro,
       mode: queue.mode,
       feedback: queue.feedback,
       identity: queue.identity,

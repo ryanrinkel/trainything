@@ -55,6 +55,8 @@ export function Landing({
   const howTo =
     meta.mode === 'pair'
       ? 'Pick A or B for each one. \u2190 \u2192 on a keyboard.'
+      : meta.mode === 'choose'
+        ? 'Tap one answer for each card.'
       : 'Accept or reject each one: swipe right or left, tap the buttons, or \u2190 \u2192 on a keyboard.';
 
   const target = meta.target !== null && meta.target > 0 ? meta.target : null;

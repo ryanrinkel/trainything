@@ -177,6 +177,7 @@ const create = defineCommand({
     title: { type: 'string', description: 'Queue title (shown to reviewers)' },
     prompt: { type: 'string', description: 'The question asked on every card ("Is this really Holmes speaking?")' },
     intro: { type: 'string', description: 'Markdown intro: a file path or the text itself' },
+    outro: { type: 'string', description: 'Markdown sign-off for the Done screen: a file path or the text itself' },
     mode: { type: 'string', description: `${MODES.join(' | ')}` },
     options: {
       type: 'string',
@@ -216,6 +217,12 @@ const create = defineCommand({
         intro = existsSync(args.intro) ? readFileSync(args.intro, 'utf8') : args.intro;
       }
 
+      // --outro follows the same rule: the sign-off the reviewer reads when done.
+      let outro: string | undefined;
+      if (args.outro) {
+        outro = existsSync(args.outro) ? readFileSync(args.outro, 'utf8') : args.outro;
+      }
+
       // `--options` takes a file when the value names one, else the inline list.
       const options =
         args.options === undefined || args.options === ''
@@ -232,6 +239,7 @@ const create = defineCommand({
       const res = await client.createQueue({
         title,
         ...(intro !== undefined ? { intro } : {}),
+        ...(outro !== undefined ? { outro } : {}),
         ...(args.prompt ? { prompt: args.prompt } : {}),
         ...(args.target ? { target: parseCount(args.target, '--target') } : {}),
         ...(args.slug ? { slug: args.slug } : {}),

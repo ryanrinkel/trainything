@@ -65,6 +65,7 @@ function queue(overrides: Partial<Queue> = {}): Queue {
     project: 'demo',
     title: 'Sprites',
     intro: 'Read this first',
+    outro: null,
     mode: 'single',
     feedback: 'optional',
     identity: 'name_email',

@@ -49,6 +49,7 @@ interface SeedOptions {
   texts?: string[];
   title?: string;
   intro?: string | null;
+  outro?: string | null;
   mode?: Mode;
   feedback?: Feedback;
   identity?: Identity;
@@ -75,6 +76,7 @@ async function seedQueue(opts: SeedOptions): Promise<Seeded> {
     project: 'vn-sprites',
     title: opts.title ?? 'Batch 07 sprites',
     intro: opts.intro === undefined ? 'Reject anything off-model.' : opts.intro,
+    outro: opts.outro ?? null,
     mode: opts.mode ?? 'single',
     feedback: opts.feedback ?? 'optional',
     identity: opts.identity ?? 'name_email',
@@ -273,6 +275,7 @@ describe('reviewer routes', () => {
       queue_id: 'q_meta',
       title: 'Batch 07 sprites',
       intro: 'Reject anything off-model.',
+      outro: null,
       mode: 'single',
       feedback: 'optional',
       identity: 'name_email',
@@ -283,6 +286,12 @@ describe('reviewer routes', () => {
       options: null,
       reviewer: null,
     } satisfies ReviewerQueueMeta);
+  });
+
+  it('carries the owner\'s sign-off in the queue meta', async () => {
+    const { token } = await seedQueue({ id: 'q_outro', outro: 'Expect your results by email tomorrow.' });
+    const res = await get(`/api/r/${token}`);
+    expect(((await res.json()) as ReviewerQueueMeta).outro).toBe('Expect your results by email tomorrow.');
   });
 
   // --- 3. join and the cookie ---------------------------------------------

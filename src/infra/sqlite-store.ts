@@ -121,6 +121,7 @@ function toQueue(r: Row): Queue {
     project: str(r['project']),
     title: str(r['title']),
     intro: strOrNull(r['intro']),
+    outro: strOrNull(r['outro']),
     mode: str(r['mode']) as Mode,
     feedback: str(r['feedback']) as Feedback,
     identity: str(r['identity']) as Identity,
@@ -230,10 +231,10 @@ export class SqliteStore implements Store {
     this.db
       .prepare(
         `INSERT INTO queues
-           (id, owner_id, project, title, intro, mode, feedback, identity,
+           (id, owner_id, project, title, intro, outro, mode, feedback, identity,
             order_mode, completion_json, options_json, prompt, target, status,
             share_token, created_at, closed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, NULL)`,
       )
       .run(
         q.id,
@@ -241,6 +242,7 @@ export class SqliteStore implements Store {
         q.project,
         q.title,
         q.intro,
+        q.outro,
         q.mode,
         q.feedback,
         q.identity,
@@ -312,6 +314,7 @@ export class SqliteStore implements Store {
     // names (`order` is `order_mode`), and `completion` is stored as JSON.
     if (update.title !== undefined) put('title', update.title);
     if (update.intro !== undefined) put('intro', update.intro);
+    if (update.outro !== undefined) put('outro', update.outro);
     if (update.prompt !== undefined) put('prompt', update.prompt);
     if (update.feedback !== undefined) put('feedback', update.feedback);
     if (update.identity !== undefined) put('identity', update.identity);

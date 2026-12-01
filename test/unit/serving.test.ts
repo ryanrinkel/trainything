@@ -20,6 +20,7 @@ function makeQueue(over: Partial<Queue> = {}): Queue {
     project: 'vn-sprites',
     title: 'Batch 07 sprites',
     intro: null,
+    outro: null,
     mode: 'single',
     feedback: 'optional',
     identity: 'name_email',
