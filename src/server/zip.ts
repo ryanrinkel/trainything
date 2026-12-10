@@ -1,6 +1,6 @@
 /**
- * A ZIP writer, in about a hundred lines and no dependency (plan §12 D1:
- * "download results.json (a zip with blobs/ alongside, as --out writes it)").
+ * A ZIP writer, in about a hundred lines and no dependency, for
+ * downloading results.json as a zip with blobs/ alongside, as --out writes it.
  *
  * Everything is stored (method 0, no deflate): the payload is PNGs, MP4s and
  * one JSON document, so compressing would burn CPU to save nothing. That also

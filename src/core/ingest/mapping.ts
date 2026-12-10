@@ -1,10 +1,10 @@
 /**
- * Record -> card mapping for the `from` ingest path (design §8.6 — "adding a
- * new source later means adding an importer, not touching the model").
+ * Record -> card mapping for the `from` ingest path: adding a
+ * new source later means adding an importer, not touching the model.
  *
  * A tool that already emits records (a JSON array, JSONL, or CSV) should not
  * need a jq script before its output can be reviewed. `map` says which field
- * is the card's text, which is its `ref` (§4 principle 6: `ref` is the
+ * is the card's text, which is its `ref` (`ref` is the
  * contract), and which fields ride along in `meta`.
  *
  * Pure: text in, `CardInput[]` out. Nothing here touches the filesystem; the
@@ -335,7 +335,7 @@ function defaultRef(record: unknown, index: number, chat: boolean): string {
 }
 
 /**
- * The map-free reading of a record (design §8.6: the universal path should
+ * The map-free reading of a record (the universal path should
  * work with no configuration). Text is `text` / `line` / `content`, or the
  * rendered chat turns; everything else rides along in `meta`, so nothing the
  * extractor emitted is lost.
@@ -426,7 +426,7 @@ function mapItem(
 /**
  * How many item specs `map.items` must carry. `match` has no fixed number and
  * no way to say which side a spec is for, so records-to-match is out of scope:
- * a match card comes from a manifest, where sides are explicit (plan-modes §2.7).
+ * a match card comes from a manifest, where sides are explicit.
  */
 function expectedItemMaps(mode: Mode): number {
   return mode === 'pair' ? 2 : 1;
@@ -440,7 +440,7 @@ function mapOne(
 ): CardInput | undefined {
   const card: CardInput = {};
 
-  // ref — the contract (§4.6). An unusable one falls back to the record's
+  // ref — the contract. An unusable one falls back to the record's
   // position rather than dropping the card.
   if (map.ref !== undefined) {
     const ref = refValue(resolveSpec(map.ref, record));

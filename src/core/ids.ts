@@ -1,6 +1,6 @@
 /**
  * Identifiers. Prefixed ids for rows; 128-bit URL-safe share tokens
- * (design §11.4). Uses Web Crypto so this file stays Node-agnostic.
+ *. Uses Web Crypto so this file stays Node-agnostic.
  */
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 

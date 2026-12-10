@@ -36,7 +36,7 @@ Deliberately, and in every way that can be checked:
   `labels.jsonl` in, nothing else — exactly like any other consumer would be.
 - **No script here calls `trainything`.** There is no `make_queues.sh`. The
   person running the demo creates the queues, from the shell or by asking their
-  agent, because design §8.1's seam says the CLI and an agent are two clients of
+  agent, because the CLI and an agent are two clients of
   one API and this is where a person picks one and it simply works.
 - **No data here is committed.** `out/` and `runs/` are gitignored: the Peter
   Pan text belongs to holmes-bot, the labels belong to whoever reviewed them,
@@ -176,8 +176,8 @@ The same round one, said out loud to Claude Code with TrainyThing on MCP:
 The agent should settle the guide's checklist with you, call `create_queue` with
 `mode: "choose"` and `options`, call `add_cards` with `from` and a `map`,
 surface the link, poll, and hand back `labels.jsonl`. Twenty commands become one
-sentence — and this doubles as the still-open M1 exit test from `docs/PLAN.md`
-§10, on real data and on modes no agent has ever seen.
+sentence — and this doubles as an end-to-end test,
+on real data and on modes no agent has ever seen.
 
 ---
 

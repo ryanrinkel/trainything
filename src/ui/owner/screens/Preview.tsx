@@ -1,5 +1,5 @@
 /**
- * What the reviewer will see (plan §12 D2): a live preview of the landing
+ * What the reviewer will see: a live preview of the landing
  * screen beside the settings form, so "You'll be asked: ..." is read once by
  * the owner before it is read fifty times by a stranger.
  *

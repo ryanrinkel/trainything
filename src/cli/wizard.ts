@@ -1,6 +1,6 @@
 /**
- * The human front door: `trainything create` with nothing to go on (design §5
- * — a person who has never read the docs should be able to start a review).
+ * The human front door: `trainything create` with nothing to go on
+ * (a person who has never read the docs should be able to start a review).
  *
  * The wizard is a *pure* dialogue: it asks questions through a `WizardIO` and
  * returns the same two request bodies the flags would have built, so the
@@ -65,7 +65,7 @@ const Q_TITLE = 'Title for this queue:';
 const qSlug = (suggested: string): string => `Name for the link [${suggested}]:`;
 /**
  * The first real question, and the one everything else follows from: the
- * gesture *is* the shape of the data (plan-modes §1.1). The choices are named
+ * gesture *is* the shape of the data. The choices are named
  * for what the reviewer does, not for the mode's internal name.
  */
 const Q_MODE = 'What does the reviewer do? [yes-no/a-or-b/pick-one/pick-any/match]';
@@ -370,8 +370,8 @@ export async function runWizard(rawIo: WizardIO): Promise<WizardResult> {
   if (minReviews !== undefined) config.completion = { min_reviews_per_card: minReviews };
   if (target !== undefined) config.target = target;
 
-  // `trainything create` is usually run from inside the data (design §5.1:
-  // "the last batch is in ./out"), so offer that folder first and only fall
+  // `trainything create` is usually run from inside the data
+  // ("the last batch is in ./out"), so offer that folder first and only fall
   // back to asking where the data is when it is somewhere else.
   let add: AddCardsRequest | null = null;
   // A match card cannot come from a folder or a flat record: only a manifest

@@ -1,7 +1,7 @@
 /**
- * The owner's intro (design 7.1), rendered from markdown. It appears once on
+ * The owner's intro, rendered from markdown. It appears once on
  * the landing screen and again as a sheet when the reviewer presses `?`
- * mid-loop (design 7.2).
+ * mid-loop.
  */
 import { useMemo } from 'react';
 import type { ReviewerQueueMeta } from '../../core/model.js';
@@ -9,7 +9,7 @@ import { renderMarkdown } from '../markdown.js';
 
 /**
  * The fixed "How this works" lines under the owner's intro on the `?` sheet
- * (plan-note §5.5): the mode's verdict gesture, Skip, the note, and the way
+ *: the mode's verdict gesture, Skip, the note, and the way
  * back. Same words in every queue of a mode, so a reviewer who goes looking
  * for the way back finds it written down.
  */
@@ -44,7 +44,7 @@ export function IntroSheet({
 }: {
   title: string;
   intro: string | null;
-  /** the fixed "How this works" lines (plan-note §5.5) */
+  /** the fixed "How this works" lines */
   howTo?: string[];
   onClose: () => void;
 }) {

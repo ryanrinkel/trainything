@@ -1,5 +1,5 @@
 /**
- * The settings form's state, and the patch it produces (plan §12 D2).
+ * The settings form's state, and the patch it produces.
  *
  * `PATCH /api/queues/:handle` changes only the fields it is sent, and `null`
  * clears a nullable one (`QueuePatchSchema`), so the form has to know exactly

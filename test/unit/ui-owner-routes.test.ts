@@ -1,5 +1,5 @@
 /**
- * The dashboard's routes and its settings patch (plan §12).
+ * The dashboard's routes and its settings patch.
  *
  * Two small pure things with outsized consequences: the path parser decides
  * what a reload lands on, and `buildPatch` decides what a save sends — and

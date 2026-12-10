@@ -1,5 +1,5 @@
 /**
- * The dashboard's formatters (plan §12 D1). Three of them decide what the
+ * The dashboard's formatters. Three of them decide what the
  * owner believes: how long ago something happened, how big a number is, and
  * how a deadline survives the trip through a `datetime-local` input and back.
  * The last one is the only place a time zone can quietly move an instant, so

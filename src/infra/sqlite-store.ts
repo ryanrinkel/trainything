@@ -1,5 +1,5 @@
 /**
- * Store over `node:sqlite` (plan §3: no native dependency, so `npx -y
+ * Store over `node:sqlite` (no native dependency, so `npx -y
  * trainything` cannot fail at install time).
  *
  * Everything SQL lives here. `src/core` never sees a row.
@@ -83,7 +83,7 @@ function options(v: unknown): Option[] | null {
 }
 
 /**
- * The verdict column stays TEXT (plan-modes §2.3). A single-string verdict is
+ * The verdict column stays TEXT. A single-string verdict is
  * stored raw — so every row written before today reads back unchanged, and
  * `WHERE verdict = 'accept'` still works — and an array verdict is stored as
  * JSON. A stored value that starts with `[` is therefore the array case; if it
@@ -563,7 +563,7 @@ export class SqliteStore implements Store {
   async deleteLatestJudgment(cardId: string, reviewerId: string): Promise<boolean> {
     // One statement: the row goes only when it is this reviewer's newest
     // judgment in the card's queue, so a stale client can never take back an
-    // older verdict (plan-note §5.1). No clock. Ids are random, so equal
+    // older verdict. No clock. Ids are random, so equal
     // timestamps fall back to insertion order (rowid).
     const res = this.db
       .prepare(

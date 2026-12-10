@@ -1,5 +1,5 @@
 /**
- * The owner cookie (plan §12 "Auth — the part with weight").
+ * The owner cookie.
  *
  * Owner routes want the bearer token, and a page cannot read one off disk.
  * `POST /api/owner/session` mints this cookie instead, but only for a request
@@ -14,7 +14,7 @@
  *
  * The domain prefix is the whole reason a reviewer cookie can never verify
  * here and vice versa: same secret, different MAC input, different cookie name
- * (design §11.4 — "neither is accepted for the other's routes").
+ * (neither is accepted for the other's routes).
  */
 import { createHmac } from 'node:crypto';
 import { base64url, newShareToken } from '../core/ids.js';

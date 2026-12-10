@@ -1,5 +1,5 @@
 /**
- * Results -> the reviewer's own card shape (plan §12 D1, D3).
+ * Results -> the reviewer's own card shape.
  *
  * The dashboard shows contested cards and the judgments list "with their
  * media", and the reviewer SPA already knows how to draw every kind of item

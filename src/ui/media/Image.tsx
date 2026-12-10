@@ -1,19 +1,19 @@
 /**
- * Image item (design 7.4): fit the viewport, preserve aspect, tap to inspect.
+ * Image item: fit the viewport, preserve aspect, tap to inspect.
  *
  * Pixel-art mode turns on by itself for small sprites (natural width <= 256)
  * or when the caller set `meta.pixel_art`, because scaling those smooth is the
  * one rendering choice that actually changes a verdict. `meta.pixel_art:
  * false` turns it off for a small image that is not pixel art.
  *
- * `fit` is the reviewer's card (plan-queue-ui §4.3): the image fills the box
+ * `fit` is the reviewer's card: the image fills the box
  * it is given, up as well as down, over a checkerboard that shows
  * transparency. Pixel art scales by the largest whole number that fits so no
  * pixel is blurred or uneven. Without `fit` (the owner's pages, the match
  * board) the image keeps its old, natural-size-or-smaller rules.
  *
- * A tap opens the image full screen in the light box (Lightbox.tsx,
- * plan-lightbox). `inspect={false}` turns that off where the tap already
+ * A tap opens the image full screen in the light box
+ * (Lightbox.tsx). `inspect={false}` turns that off where the tap already
  * means something else: a stacked pair, where the whole side is the button
  * that picks it, and a match line, which a tap places.
  */

@@ -2,7 +2,7 @@
  * Side-effect module: silences Node's `node:sqlite` ExperimentalWarning and
  * nothing else.
  *
- * Plan §3 accepts the ExperimentalWarning as the cost of dropping the
+ * The ExperimentalWarning is accepted as the cost of dropping the
  * better-sqlite3 native dependency. A CLI that prints a stack trace on every
  * invocation is not shippable, so we drop that one warning and re-print the
  * rest exactly as Node would.

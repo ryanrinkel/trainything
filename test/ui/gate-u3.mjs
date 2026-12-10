@@ -1,5 +1,5 @@
 /**
- * Gate U3 (plan-queue-ui §5, §6): the swipe, with a mouse and with a finger.
+ * Gate U3: the swipe, with a mouse and with a finger.
  * A long drag commits, a short slow drag springs back, a short fast flick
  * commits, a vertical drag on a long text card scrolls and judges nothing, a
  * drag on a video's controls judges nothing, a pair swipe picks a side, and

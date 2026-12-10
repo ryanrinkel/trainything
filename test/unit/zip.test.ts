@@ -1,5 +1,5 @@
 /**
- * The dependency-free ZIP writer (plan §12 D1). Two kinds of check, because
+ * The dependency-free ZIP writer. Two kinds of check, because
  * one of them is only as good as our own reading of the spec:
  *
  *  - read it back with test/helpers/zip-reader.ts, which parses the records a

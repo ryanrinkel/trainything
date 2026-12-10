@@ -1,5 +1,5 @@
 /**
- * The review screen is exactly the visible viewport (plan-queue-ui §4.1).
+ * The review screen is exactly the visible viewport.
  *
  * `100dvh` follows the browser's toolbars, but not the on-screen keyboard on
  * iOS Safari, which shrinks the *visual* viewport and scrolls the layout one

@@ -1,5 +1,5 @@
 /**
- * Gate N2 (plan-note §5, §6): the way back.
+ * Gate N2: the way back.
  *
  * Thirty seconds after a swipe, Undo in the row under the card takes it back
  * and the same card is on top with no judgment behind it. Three verdicts then

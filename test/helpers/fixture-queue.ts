@@ -272,7 +272,7 @@ export function pairFixture(): Fixture {
 }
 
 // ---------------------------------------------------------------------------
-// The three modes added by plan-modes. Peter Pan shaped, because the demo is
+// Choose, select and match. Peter Pan shaped, because the demo is
 // what these were built for, and a fixture that reads like real data catches
 // what {"a": 1} does not.
 // ---------------------------------------------------------------------------

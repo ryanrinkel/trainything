@@ -1,5 +1,5 @@
 /**
- * Media dispatch (design 7.4) and the pair layout (design 7.3).
+ * Media dispatch and the pair layout.
  *
  * Single mode renders the one item -- and so do choose and select, whose cards
  * carry one item and put their control underneath. Pair mode labels the two
@@ -13,7 +13,7 @@
  *
  * Audio gets the browser's own player for the prototype; video too, but it
  * autoplays and loops (Video.tsx). Waveforms and Space-to-play are
- * post-prototype (plan, "After the prototype").
+ * left for later.
  */
 import type { MouseEvent } from 'react';
 import type { Mode, ReviewerCard, ReviewerItem } from '../../core/model.js';
@@ -56,7 +56,7 @@ export function Media({
 }: {
   card: ReviewerCard;
   mode: Mode;
-  /** the reviewer's card: images fill the box they are given (plan-queue-ui §4.3) */
+  /** the reviewer's card: images fill the box they are given */
   fit?: boolean;
   /** pair mode, stacked: tapping an item picks it */
   onPick?: (verdict: 'a' | 'b') => void;
@@ -90,7 +90,7 @@ export function Media({
   if (mode === 'pair') {
     const labels = ['A', 'B'];
     const pairItems = card.items.slice(0, 2);
-    // The reviewer's card (plan-queue-ui §4.4): two images always sit side by
+    // The reviewer's card: two images always sit side by
     // side, portrait included, and the card swipes left = A, right = B. Any
     // other pair stacks, and then each item is itself the button that picks it.
     const split = fit && pairItems.length === 2 && pairItems.every((item) => item.kind === 'image');

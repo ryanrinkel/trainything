@@ -1,6 +1,6 @@
 /**
  * What the dashboard has to do differently once a verdict can be an option id,
- * a set of ids, or a list of pairs (plan-modes §4).
+ * a set of ids, or a list of pairs.
  *
  * The rule the owner page lives by is the same one summary.md lives by — a
  * note belongs to the verdict that carried it — so the choose sections are

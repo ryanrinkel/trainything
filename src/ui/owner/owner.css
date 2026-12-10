@@ -1,5 +1,5 @@
 /*
- * Owner dashboard styles (plan §12).
+ * Owner dashboard styles.
  *
  * The tokens, buttons, media and markdown styles come from the reviewer's
  * styles.css, which this file is loaded after: the two surfaces are one
@@ -915,7 +915,7 @@
   }
 }
 
-/* ------------------------------------------- the answer list (plan-modes §4) */
+/* ------------------------------------------- the answer list */
 
 .o-options {
   display: flex;
@@ -974,7 +974,7 @@
   }
 }
 
-/* ------------------------------------------ the distribution (plan-modes §4) */
+/* ------------------------------------------ the distribution */
 
 .o-dist {
   width: 100%;

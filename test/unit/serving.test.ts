@@ -199,7 +199,7 @@ describe('validateJudgment', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The three modes added by plan-modes §2.3. What is legal is decided by the
+// Choose, select and match. What is legal is decided by the
 // card, not by a constant, so every case below hands one in.
 // ---------------------------------------------------------------------------
 
@@ -340,7 +340,7 @@ describe('validateJudgment — match', () => {
   });
 });
 
-describe('feedback across the modes (plan-modes §2.8)', () => {
+describe('feedback across the modes', () => {
   it('on_reject requires nothing where there is no reject', () => {
     const queue = makeQueue({ mode: 'choose', feedback: 'on_reject', options: EMOTIONS });
     expect(validateJudgment(queue, { card_id: 'c', verdict: 'happy' }, { options: null, items: [] })).toEqual({

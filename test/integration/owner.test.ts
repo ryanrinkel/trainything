@@ -1,5 +1,5 @@
 /**
- * Owner API, in process (plan §7 "Integration"): a real SQLite store on
+ * Owner API, in process: a real SQLite store on
  * `:memory:`, a real blob store in a temp directory, a fake tunnel, and the
  * real fixtures under test/fixtures.
  */
@@ -133,7 +133,7 @@ describe('owner routes', () => {
 
   // --- create --------------------------------------------------------------
 
-  it('creates a queue with the design §8.8 defaults', async () => {
+  it('creates a queue with the documented defaults', async () => {
     const body = await createQueue();
     expect(body.queue_id).toMatch(/^q_/);
     expect(body.queue.share_token).toBeTruthy();
@@ -538,7 +538,7 @@ describe('owner routes', () => {
 
     const closed = (await (await post(`/api/queues/${id}/close`)).json()) as { closed_at: string; queue: Queue };
     expect(closed.closed_at).toBeTruthy();
-    // The row travels with it now, so the dashboard can re-render (plan §12 D2).
+    // The row travels with it now, so the dashboard can re-render.
     expect(closed.queue).toMatchObject({ id, status: 'closed', closed_at: closed.closed_at });
     expect(await next()).toMatchObject({ done: true, reason: 'closed' });
     expect((await addPaths(id, ['sprites'])).status).toBe(400);

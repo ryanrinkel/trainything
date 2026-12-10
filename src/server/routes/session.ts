@@ -1,5 +1,5 @@
 /**
- * The owner dashboard's one unauthenticated route (plan §12): mint the owner
+ * The owner dashboard's one unauthenticated route: mint the owner
  * cookie for a page the daemon itself served to a browser on this machine.
  *
  * Mounted outside the bearer-protected prefixes, because a page has no bearer

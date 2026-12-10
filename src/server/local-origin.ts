@@ -1,7 +1,6 @@
 /**
  * "Did this request come from a browser on this machine, talking to this
- * daemon?" — the question the owner dashboard's cookie auth rests on
- * (plan §12 "Auth — the part with weight", design §11.4).
+ * daemon?" — the question the owner dashboard's cookie auth rests on.
  *
  * Three independent checks, all of which must pass:
  *

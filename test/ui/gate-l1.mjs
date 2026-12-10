@@ -1,5 +1,5 @@
 /**
- * Gate L1 (plan-lightbox §4 step 6): a tap on an image opens the light box.
+ * Gate L1: a tap on an image opens the light box.
  *
  * A tap on the card's image opens it over the whole screen, focus on its ✕,
  * the sprite still pixelated and bigger than on the card. A tap on the image

@@ -1,5 +1,5 @@
 /**
- * Dropped files -> cards (plan §12 D2, "Add cards by drag-and-drop").
+ * Dropped files -> cards.
  *
  * The CLI's `add` takes paths and a manifest; the dashboard takes the same two
  * things off a drop, which is why the mapping is spelled out here and tested,

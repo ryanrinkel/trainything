@@ -34,7 +34,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DEFAULT_SOURCE = Path.home() / "Desktop/projects/holmes-bot/characters/peter-pan/findings/peter-pan"
 
-# The eight faces, in the order the chips appear. §5.1's fold-in table, as code:
+# The eight faces, in the order the chips appear. The fold-in table, as code:
 # every open-vocabulary state the extractor emitted maps to exactly one of these.
 FOLD_IN = {
     "happy": [

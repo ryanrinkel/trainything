@@ -1,11 +1,10 @@
 /**
- * The daemon: detached `trainything serve`, a pidfile, a log file (design §8.2,
- * plan P1 "Daemon").
+ * The daemon: detached `trainything serve`, a pidfile, a log file.
  *
  * "It just works" means the owner never starts a server by hand. The CLI and
  * the MCP server both call this through client.ts when `/health` is down and
  * the base URL is local. Linux and macOS are the supported targets; Windows is
- * best effort (plan §8 risks).
+ * best effort.
  */
 import { spawn } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

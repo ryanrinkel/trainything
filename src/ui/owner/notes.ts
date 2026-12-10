@@ -1,5 +1,5 @@
 /**
- * Notes, grouped the way `summary.md` groups them (design §10.4, plan §12 D1).
+ * Notes, grouped the way `summary.md` groups them.
  *
  * The owner reading the dashboard and the agent reading `summary.md` must come
  * away with the same picture, so this mirrors `src/core/results/summary.ts`

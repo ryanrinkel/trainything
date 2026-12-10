@@ -1,5 +1,5 @@
 /**
- * One queue's data, with the live poll (plan §12 D1, "Live").
+ * One queue's data, with the live poll.
  *
  * The three shapes the queue page draws from — the row itself, the status
  * counters and the results document — are loaded together and refreshed
@@ -59,7 +59,7 @@ export function useQueue(handle: string): QueueState {
     let cancelled = false;
     setLoading(true);
     // What is already on screen stays there while the new handle loads. A
-    // rename (plan §12 D2) changes the handle for the same queue, and blanking
+    // rename changes the handle for the same queue, and blanking
     // the page would take the "your link changed" notice down with it.
     judgmentsSeen.current = -1;
     void refresh().finally(() => {

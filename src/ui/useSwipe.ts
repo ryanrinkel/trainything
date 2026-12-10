@@ -1,6 +1,6 @@
 /**
- * The swipe (plan-queue-ui §5): one pointer-event handler for touch, pen and
- * mouse, hand-rolled (design 9: no gesture library).
+ * The swipe: one pointer-event handler for touch, pen and
+ * mouse, hand-rolled (no gesture library).
  *
  *   idle -> pressed -> dragging -> (committed | spring back) -> idle
  *
@@ -11,7 +11,7 @@
  * commit is handed to `onCommit`, which answers whether the verdict was taken
  * (the flow may be busy) -- if not, the card springs back.
  *
- * What never starts a drag (§5.4): the controls inside the card (players,
+ * What never starts a drag: the controls inside the card (players,
  * links, buttons), a secondary mouse button, and a touch whose
  * first 8 px are more vertical than sideways -- that one belongs to the
  * browser, which scrolls long text (`touch-action: pan-y` on the card).

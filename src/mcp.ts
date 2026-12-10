@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * MCP server over stdio (design §8.4, plan P3). `dist/mcp.js` is what
+ * MCP server over stdio. `dist/mcp.js` is what
  * `claude mcp add trainything -- npx -y trainything mcp` ends up running.
  *
  * quiet-warnings must be first: it installs the node:sqlite warning filter

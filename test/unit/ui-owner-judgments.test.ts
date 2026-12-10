@@ -1,5 +1,5 @@
 /**
- * The Judgments tab's filter and sort (plan §12 D3). The gate for D3 is "find
+ * The Judgments tab's filter and sort. The gate for D3 is "find
  * the one card two reviewers disagreed on", which is exactly what the
  * disagreement sort and the contested filter are for, so both are pinned here
  * along with the reviewer filter and the default newest-first order.

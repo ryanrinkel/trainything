@@ -1,9 +1,9 @@
 /**
- * Ingest materialisation: CardInput[] -> NewCard[] (design §8.6, §8.7).
+ * Ingest materialisation: CardInput[] -> NewCard[].
  *
  * This is the only place ingest touches the world: globs and directories are
  * expanded, `http(s)://` sources are fetched, local files are copied into the
- * content-addressed blob store ("copy, don't reference", §8.7), and media is
+ * content-addressed blob store ("copy, don't reference"), and media is
  * probed. Everything about *shape* lives in core/ingest; everything about
  * *bytes* lives here.
  */
@@ -132,8 +132,8 @@ export async function expandPaths(paths: string[], cwd: string): Promise<string[
 }
 
 /**
- * Design §8.6: "If an `items.jsonl` sits alongside, it's used as a manifest
- * for those files." Looks in every directory the expanded paths touch.
+ * If an `items.jsonl` sits alongside, it's used as a manifest
+ * for those files. Looks in every directory the expanded paths touch.
  */
 export async function loadSidecars(paths: string[]): Promise<CardInput[] | undefined> {
   const dirs: string[] = [];
@@ -190,7 +190,7 @@ function megabytes(bytes: number): string {
   return String(Math.round((bytes / (1024 * 1024)) * 10) / 10);
 }
 
-/** Design §14 q3: size is a warning, not a refusal. */
+/** Size is a warning, not a refusal. */
 function warnIfLarge(ctx: Ctx, ref: string, bytes: number): void {
   if (bytes > LARGE_ITEM_BYTES) {
     ctx.warnings.push(`${ref}: ${megabytes(bytes)} MB exceeds 20 MB; will be slow over a tunnel`);
@@ -363,7 +363,7 @@ export async function materialize(args: {
 }
 
 // ---------------------------------------------------------------------------
-// `from`: any JSON array / JSONL / CSV file (design §8.6)
+// `from`: any JSON array / JSONL / CSV file
 // ---------------------------------------------------------------------------
 
 /** One JSON value per line. Blank lines are skipped; a bad line names itself. */
@@ -419,7 +419,7 @@ export function parseRecords(text: string, filename: string, select?: string): u
 }
 
 /**
- * The `POST /api/queues/:id/cards` body (design §11.3) in one call: pick the
+ * The `POST /api/queues/:id/cards` body in one call: pick the
  * ingest path, resolve it against the caller's cwd, order and thin the cards,
  * materialise.
  */

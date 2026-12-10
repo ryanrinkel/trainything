@@ -1,5 +1,5 @@
 /**
- * The swipe's numbers and decisions (plan-queue-ui §5.1), as pure functions
+ * The swipe's numbers and decisions, as pure functions
  * so they are tested without a browser. `useSwipe.ts` owns the pointer events
  * and the DOM; everything it decides, it decides here.
  */

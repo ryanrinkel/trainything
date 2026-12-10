@@ -1,5 +1,5 @@
 /**
- * Reviewer HTTP surface, in-process (plan P2 + P4, design §7, §11.3, §11.4).
+ * Reviewer HTTP surface, in-process.
  *
  * Everything goes through `createApp` against a `:memory:` store and a real
  * DiskBlobStore in a temp dir: these tests are the contract the SPA is built
@@ -807,7 +807,7 @@ describe('reviewer routes', () => {
     expect(done).toEqual({ done: true, reason: 'seen_all', progress: { judged: 3, total: 3, target: 1 } });
   });
 
-  // --- prefetch (plan-queue-ui §6.1) ---------------------------------------
+  // --- prefetch ---------------------------------------
 
   describe('ahead=1', () => {
     async function nextAhead(token: string, cookie: string): Promise<NextResponse> {

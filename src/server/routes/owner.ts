@@ -1,11 +1,11 @@
 /**
- * Owner routes (design §11.3). Mounted at `/api`; bearer auth is applied in
+ * Owner routes. Mounted at `/api`; bearer auth is applied in
  * app.ts so this file never re-checks it.
  *
  * Everything here is owner-facing: create a queue, add cards to it, watch it
  * fill up, share it, edit it, close and reopen it, read the results. The
  * reviewer surface lives in ./reviewer.ts and is the only thing a tunnel is
- * allowed to reach. The dashboard (plan §12) is a fourth client over exactly
+ * allowed to reach. The dashboard is a fourth client over exactly
  * these routes, which is why the settings PATCH lives here and not beside the
  * page that drives it.
  */
@@ -50,7 +50,7 @@ import { ingestRequest } from '../../infra/materialize.js';
 import type { AppDeps } from '../deps.js';
 import { zipStream, zipTooLarge, type ZipEntry } from '../zip.js';
 
-/** Design §11.3 `POST /api/blobs`; a quick tunnel makes anything larger useless anyway. */
+/** `POST /api/blobs`; a quick tunnel makes anything larger useless anyway. */
 const MAX_BLOB_BYTES = 200 * 1024 * 1024;
 
 /**
@@ -88,7 +88,7 @@ function extForItem(item: Pick<Item, 'mime' | 'ref'>): string {
   return path.extname(item.ref).toLowerCase();
 }
 
-/** `blobs/<sha><ext>` — the layout `--out` writes and design §10.1 documents. */
+/** `blobs/<sha><ext>` — the layout `--out` writes. */
 function relativeBlobPath(item: Pick<Item, 'mime' | 'ref' | 'blob_sha'>): string | null {
   if (item.blob_sha === null) return null;
   return `blobs/${item.blob_sha}${extForItem(item)}`;
@@ -141,7 +141,7 @@ async function exists(file: string): Promise<boolean> {
 
 /**
  * The answer list is meaningless outside choose and select, and ambiguous with
- * duplicate ids — both are the caller's mistake, said at the door (plan-modes §2.1).
+ * duplicate ids — both are the caller's mistake, said at the door.
  */
 function checkOptions(options: Option[] | undefined, mode: Mode): void {
   if (options === undefined) return;
@@ -245,8 +245,8 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const entries: QueueListEntry[] = [];
     for (const q of queues) {
       const counts = await deps.store.countsForQueue(q.id);
-      // The dashboard's list row shows disagreement and "last activity" (plan
-      // §12 D1), so the list pays the same per-queue cost `status` does.
+      // The dashboard's list row shows disagreement and "last activity",
+      // so the list pays the same per-queue cost `status` does.
       const cards = await deps.store.cardsForQueue(q.id);
       const judgments = await deps.store.judgmentsForQueue(q.id);
       entries.push({
@@ -324,7 +324,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
   /**
    * The whole result as one file: `results.json` with the relative
    * `blobs/<sha><ext>` srcs `--out` writes, plus every blob it names
-   * (plan §12 D1). Streamed one entry at a time, so a queue of video clips
+   *. Streamed one entry at a time, so a queue of video clips
    * never sits in memory.
    */
   r.get('/queues/:id/results/bundle.zip', async (c) => {
@@ -383,7 +383,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
     const judgments = await deps.store.judgmentsForQueue(q.id);
     const reviewers = await deps.store.reviewersForQueue(q.id);
 
-    // Design §10.1: relative `blobs/<sha><ext>` when the document is written to
+    // Relative `blobs/<sha><ext>` when the document is written to
     // disk (the blobs land next to it), absolute when it is returned inline.
     const itemSrc = (item: Item): string | null => {
       if (item.blob_sha === null) return null;
@@ -401,7 +401,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
     if (outPath === undefined) {
       const headers: Record<string, string> = { 'content-type': rendered.contentType };
       // `?download=1` is the dashboard's download button; without it the same
-      // URL is what the CLI reads and prints (plan §12 D1).
+      // URL is what the CLI reads and prints.
       if (truthy(c.req.query('download'))) {
         headers['content-disposition'] = `attachment; filename="${attachmentName(q, rendered.filename)}"`;
       }
@@ -477,7 +477,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
       throw new ValidationError('tunnel started but reported no public URL');
     }
 
-    // The tunnel dies with the daemon (plan P4), so the URL last handed out is
+    // The tunnel dies with the daemon, so the URL last handed out is
     // persisted: after a restart a re-share must say the old link is dead.
     const changed = q.public_url !== null && q.public_url !== share_url;
     if (changed || q.public_url === null) await deps.store.setPublicUrl(q.id, share_url);
@@ -491,11 +491,11 @@ export function ownerRoutes(deps: AppDeps): Hono {
     // Idempotent: the store keeps the original closed_at.
     const closed = await deps.store.closeQueue(q.id, now().toISOString());
     // `closed_at` is what the CLI prints; the row is what the dashboard
-    // re-renders from (plan §12 D2).
+    // re-renders from.
     return c.json({ closed_at: closed.closed_at, queue: closed });
   });
 
-  /** The other half of close: reviewers are served cards again (plan §12 D2). */
+  /** The other half of close: reviewers are served cards again. */
   r.post('/queues/:id/reopen', async (c) => {
     const q = await mustQueue(c.req.param('id'));
     const body: ReopenResponse = { queue: await deps.store.reopenQueue(q.id) };
@@ -503,7 +503,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
   });
 
   /**
-   * The dashboard's settings form (plan §12 D2). Unknown keys are a 400 from
+   * The dashboard's settings form. Unknown keys are a 400 from
    * the strict schema, `status` among them: close and reopen own the status,
    * and `project` and `public` are decided at create.
    */
@@ -545,7 +545,7 @@ export function ownerRoutes(deps: AppDeps): Hono {
     }
 
     // Renaming the link follows `share --slug` exactly, including the 409 on a
-    // name another queue holds and the old path going dead (design §8).
+    // name another queue holds and the old path going dead.
     let link_changed = false;
     if (patch.slug !== undefined) {
       const token = await chooseShareToken({

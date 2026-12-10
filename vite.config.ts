@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /**
- * Two entries, one build (plan §12, "Tech"): the reviewer SPA (`index.html`)
+ * Two entries, one build: the reviewer SPA (`index.html`)
  * and the owner dashboard (`owner.html`). They share the media components, the
  * markdown renderer and the style tokens, so Rollup puts the common code in a
  * chunk under `assets/` that both pages load. The server serves

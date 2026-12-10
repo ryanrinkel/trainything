@@ -46,7 +46,7 @@ export async function startServer(opts: {
   const store = new SqliteStore(home.dbPath);
   const blobs = new DiskBlobStore(home.blobsDir);
   // Lazy: nothing is downloaded or spawned until the first `share` calls
-  // start(). Tunnel lifetime = daemon lifetime (design §14 q5).
+  // start(). Tunnel lifetime = daemon lifetime.
   const tunnel = new CloudflaredTunnel({ binDir: home.binDir });
   const localUrl = `http://${opts.bind}:${opts.port}`;
 
@@ -60,7 +60,7 @@ export async function startServer(opts: {
     version,
     localUrl,
     // The peer address of the socket. The dashboard's cookie auth refuses
-    // anything that is not loopback (plan §12), and there is no way to get
+    // anything that is not loopback, and there is no way to get
     // this from the Request alone — it comes from the node adapter.
     remoteAddress: (c) => getConnInfo(c).remote.address,
   };

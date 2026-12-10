@@ -1,11 +1,11 @@
 /**
- * The controls bar (plan-queue-ui §4.1): round buttons on a quiet bar, a word
- * under each, and on a desktop the key that does the same thing (§4.2), so
+ * The controls bar: round buttons on a quiet bar, a word
+ * under each, and on a desktop the key that does the same thing, so
  * the keyboard is taught by looking. The colour lives in the icon and the
  * ring, not a filled slab, so the card stays the loudest thing on screen.
  *
  * Red and green belong to single mode only: in pair mode A and B are the same
- * neutral button, because a preference has no wrong side (§4.4).
+ * neutral button, because a preference has no wrong side.
  */
 import type { ReactNode } from 'react';
 import type { Mode, Verdict } from '../../core/model.js';

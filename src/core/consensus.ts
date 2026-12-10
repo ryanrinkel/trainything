@@ -1,6 +1,6 @@
 /**
  * Consensus: the one documented rule for turning a card's judgments into a
- * verdict (design §10.1, §12; plan-modes §2.4).
+ * verdict.
  *
  *   majority of non-skip verdicts · tie → contested · n = 1 → that verdict
  *
@@ -57,7 +57,7 @@ function twoWay(left: number, leftVerdict: string, right: number, rightVerdict: 
   if (n === 0) return EMPTY;
   if (left > right) return { counts: {}, consensus: leftVerdict, agreement: round3(left / n), contested: false };
   if (right > left) return { counts: {}, consensus: rightVerdict, agreement: round3(right / n), contested: false };
-  // A tie is never silently broken (design §12): the card is contested and
+  // A tie is never silently broken: the card is contested and
   // agreement is the larger side over n — which, being a tie, is 0.5.
   return { counts: {}, consensus: 'contested', agreement: round3(left / n), contested: true };
 }
@@ -202,7 +202,7 @@ function matchReading(verdicts: readonly Verdict[], n: number): Reading {
  * Per-card counts, consensus, agreement and contested flag.
  *
  * `n` is the number of non-skip judgments: skips are data ("couldn't decide",
- * design §7.2) but they never vote. With n = 0 there is no consensus at all —
+ * the reviewer screens) but they never vote. With n = 0 there is no consensus at all —
  * consensus `null`, agreement 0, contested false, in every mode.
  */
 export function summarizeCard(mode: Mode, judgments: ReadonlyArray<VerdictOnly>): CardSummary {
@@ -266,7 +266,7 @@ export function summarizeCard(mode: Mode, judgments: ReadonlyArray<VerdictOnly>)
 /**
  * How many of `cardIds` are contested. Cards with no judgments are not
  * contested. Used by `get_status` so an owner can see disagreement building up
- * before results are pulled (design §8.4).
+ * before results are pulled.
  */
 export function contestedCount(
   mode: Mode,

@@ -1,7 +1,7 @@
 /**
  * Schema migrations, applied by index against `PRAGMA user_version`.
  *
- * Migration 001 is design §9 verbatim, expressed as SQLite DDL. Never edit a
+ * Migration 001 is the original data model, expressed as SQLite DDL. Never edit a
  * migration that has shipped; append a new one. A migration is a SQL string,
  * or a function when it has to look at the rows (005).
  */
@@ -34,7 +34,7 @@ function nameUnsharedQueues(db: DatabaseSync): void {
 }
 
 export const MIGRATIONS: Migration[] = [
-  // 001 — design §9
+  // 001 — the original data model
   `
   CREATE TABLE queues (
     id              TEXT PRIMARY KEY,
@@ -111,7 +111,7 @@ export const MIGRATIONS: Migration[] = [
   CREATE INDEX judgments_reviewer ON judgments(reviewer_id);
   `,
   // 002 — remember the last public URL so `share` can warn when a link died
-  // with the daemon (design §14 q5, plan P4).
+  // with the daemon.
   `ALTER TABLE queues ADD COLUMN public_url TEXT;`,
   // 003 — queue-level default card prompt and soft per-reviewer target.
   // `db.exec` runs every statement in the string (migration 001 relies on it).

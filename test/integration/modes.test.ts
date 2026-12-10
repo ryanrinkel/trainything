@@ -1,12 +1,12 @@
 /**
- * The three modes added by plan-modes, end to end over the real HTTP surface
- * (plan-modes §7 "Integration"): a real SQLite store, a real blob store, and
+ * Choose, select and match, end to end over the real HTTP surface:
+ * a real SQLite store, a real blob store, and
  * `app.request()` for every call an owner, an agent or a reviewer would make.
  *
  * What is pinned here is the contract a consumer codes against — that a
  * reviewer's card arrives with its answer list resolved and its items sided,
  * that an illegal verdict is a 400 naming the thing that was wrong, and that
- * the option list stops being editable in exactly the ways §2.1 says.
+ * the option list stops being editable in exactly the documented ways.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -328,7 +328,7 @@ describe('modes over the API', () => {
     });
   });
 
-  // --- the option rules (§2.1) ---------------------------------------------
+  // --- the option rules ---------------------------------------------
 
   describe('PATCH option rules', () => {
     it('rejects options in a mode that has none', async () => {

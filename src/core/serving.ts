@@ -1,6 +1,6 @@
 /**
  * Serving decisions: what the reviewer gets next, and whether a submitted
- * judgment is legal (design §7.2, §8.8; plan-modes §2.3).
+ * judgment is legal.
  *
  * The store picks *which* card (coverage vs fixed ordering, once-per-reviewer);
  * this module decides whether to serve at all, and validates what comes back.
@@ -50,7 +50,7 @@ export interface JudgedCard {
 
 /**
  * The answer list in force for one card: its own when it brought one, else the
- * queue's (plan-modes §2.1).
+ * queue's.
  */
 export function resolveOptions(
   queue: Pick<Queue, 'options'>,
@@ -184,12 +184,12 @@ function validateMatch(verdict: Verdict, card: JudgedCard | undefined): Verdict 
  * Feedback
  * --------
  * - `off` drops any note that was sent.
- * - `optional` / `on_reject` trim; an empty note becomes null (design §7.2:
- *   an `on_reject` note "can be submitted empty").
+ * - `optional` / `on_reject` trim; an empty note becomes null
+ *   (an `on_reject` note can be submitted empty).
  * - `required` means *every* judgment carries a note — skips included.
  *
  * `on_reject` has no reject to hang on outside single mode, so it reads as
- * `optional` there (plan-modes §2.8).
+ * `optional` there.
  */
 export function validateJudgment(
   queue: Pick<Queue, 'mode' | 'feedback' | 'status'> & Partial<Pick<Queue, 'options'>>,

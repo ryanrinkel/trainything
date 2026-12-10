@@ -1,4 +1,4 @@
-# Cloudflare Pages project for trainything.ryanrinkel.online (docs/PLAN-SITE.md §5).
+# Cloudflare Pages project for trainything.ryanrinkel.online.
 # Deploy from this directory: npx wrangler pages deploy
 name = "trainything-site"
 pages_build_output_dir = "public"

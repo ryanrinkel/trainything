@@ -1,5 +1,5 @@
 /**
- * Drag-and-drop add (plan §12 D2). The upload loop is a component; the rules
+ * Drag-and-drop add. The upload loop is a component; the rules
  * are here, and they are the part that can silently do the wrong thing: which
  * files become blobs, which are read inline, when a manifest takes over, and
  * how a manifest's `src` finds the blob that was just uploaded for it.

@@ -1,5 +1,5 @@
 /**
- * Reviewer API client (design 11.3, reviewer routes).
+ * Reviewer API client (the reviewer routes).
  *
  * Every request is same-origin and relative, with `credentials: 'same-origin'`
  * so the HttpOnly cookie the server sets at join (path-scoped to

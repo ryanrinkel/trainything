@@ -1,5 +1,5 @@
 /**
- * The queue list (plan §12 D1): every queue the owner has, newest first, with
+ * The queue list: every queue the owner has, newest first, with
  * enough on each row to answer "is anything happening?" without opening it.
  *
  * The rows come from `GET /api/queues` unfiltered and the project filter is

@@ -1,7 +1,7 @@
 /**
  * Everything the Hono app needs, injected. The app factory never reaches for
  * a global: that is what makes `createApp` testable in-process against an
- * in-memory store (plan §7).
+ * in-memory store.
  */
 import type { Context } from 'hono';
 import type { BlobStore } from '../core/blobs.js';
@@ -27,8 +27,7 @@ export interface AppDeps {
   /**
    * The peer address of the connection, e.g. `127.0.0.1`. server/main.ts wires
    * the node adapter's conninfo helper; tests supply their own. Absent, every
-   * loopback check fails closed and only the bearer token opens owner routes
-   * (plan §12).
+   * loopback check fails closed and only the bearer token opens owner routes.
    */
   remoteAddress?: (c: Context) => string | undefined;
 }

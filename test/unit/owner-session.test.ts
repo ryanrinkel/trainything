@@ -1,8 +1,8 @@
 /**
- * The owner session cookie (plan §12). The MAC is the whole credential, so
+ * The owner session cookie. The MAC is the whole credential, so
  * these tests care about exactly three things: a value we minted verifies, a
  * value we did not does not, and a reviewer cookie is not an owner cookie
- * however it is presented (design §11.4).
+ * however it is presented.
  */
 import { describe, expect, it } from 'vitest';
 import { signReviewer, verifyReviewer } from '../../src/server/cookies.js';

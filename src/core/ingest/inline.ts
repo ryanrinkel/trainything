@@ -1,5 +1,5 @@
 /**
- * Card normalisation (design §8.6, "Inline via API/MCP"; §6 card/item model).
+ * Card normalisation for cards sent inline over the API or MCP.
  *
  * Every ingest path — folder, manifest, inline `cards[]` — funnels through
  * here, so short form vs long form, kind inference, ref defaults and the
@@ -53,7 +53,7 @@ function inferKind(item: ItemInput, where: string): ItemKind {
   throw new ValidationError(`${where}: cannot infer kind — give kind, src, or text`);
 }
 
-/** Default ref for an item that has a src (`ref` is the contract, §4.6). */
+/** Default ref for an item that has a src (`ref` is the contract). */
 function refForSrc(src: string): string {
   return isBlobSrc(src) ? blobSha(src) : srcBasename(src);
 }
@@ -65,7 +65,7 @@ function cardLabel(input: CardInput, index: number): string {
 /**
  * How many items a card carries. `match` is the one mode with no fixed number:
  * 1–6 on each side, checked separately so the error can say which side is
- * wrong (plan-modes §2.2).
+ * wrong.
  */
 function expectedItems(mode: Mode): number | null {
   if (mode === 'pair') return 2;

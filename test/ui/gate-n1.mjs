@@ -1,5 +1,5 @@
 /**
- * Gate N1 (plan-note §4, §6): the keyboard's key only types.
+ * Gate N1: the keyboard's key only types.
  *
  * At 390 × 844 with touch, on batch-07's shape (single, on_reject): swipe
  * left, type a note, press Enter -- no judgment is recorded, the text is

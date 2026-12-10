@@ -1,5 +1,5 @@
 /**
- * A very small markdown renderer for the queue intro (design 7.1).
+ * A very small markdown renderer for the queue intro.
  *
  * No dependency: the intro is owner-authored text shown to reviewers, and a
  * markdown library would be the biggest thing in the bundle.

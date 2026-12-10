@@ -330,7 +330,7 @@ describe('ingest http(s) sources', () => {
 });
 
 describe('large items', () => {
-  it('warns instead of refusing (design §14 q3)', async () => {
+  it('warns instead of refusing', async () => {
     const big = path.join(tmp, 'big.bin');
     const handle = await open(big, 'w');
     await handle.truncate(21 * 1024 * 1024);

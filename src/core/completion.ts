@@ -1,5 +1,5 @@
 /**
- * Completion: is this queue done? (design §8.8 "Completion semantics".)
+ * Completion: is this queue done?
  *
  * A queue is done when *any* of: the owner closed it, the deadline has passed,
  * or `min_reviews_per_card` is met for every card. With neither threshold set

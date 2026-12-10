@@ -1,5 +1,5 @@
 /**
- * Ordering and thinning for every ingest path (design §8.6).
+ * Ordering and thinning for every ingest path.
  *
  * A 4,000-line extraction is not a review queue. `sort` puts the cards the
  * owner cares about first, `limit` takes the head, `sample` takes a uniform

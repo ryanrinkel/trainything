@@ -1,5 +1,5 @@
 /**
- * The question (plan-queue-ui §4.1): above the card, never scrolled away,
+ * The question: above the card, never scrolled away,
  * never shrunk. Past three lines it clamps, with a toggle for the rest --
  * which itself scrolls inside a capped box, so even an essay of a prompt
  * cannot push the card off the screen.

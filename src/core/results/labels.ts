@@ -1,6 +1,5 @@
 /**
- * labels.jsonl — one line per card, for filtering and pruning (design §10.2,
- * plan-modes §2.5).
+ * labels.jsonl — one line per card, for filtering and pruning.
  *
  *   jq 'select(.verdict=="reject") | .ref' labels.jsonl        # single
  *   jq 'select(.verdict=="angry")  | .ref' labels.jsonl        # choose

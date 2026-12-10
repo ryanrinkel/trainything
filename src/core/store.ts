@@ -1,5 +1,5 @@
 /**
- * Store: the persistence seam (design §11.2). Exactly one implementation
+ * Store: the persistence seam. Exactly one implementation
  * today (infra/sqlite-store.ts). Methods are async so a Postgres
  * implementation can satisfy the same interface without a rewrite.
  *
@@ -30,7 +30,7 @@ export interface Store {
   listQueues(filter?: { project?: string }): Promise<Queue[]>;
   /** Idempotent: closing a closed queue keeps the original closed_at. */
   closeQueue(id: string, closedAt: string): Promise<Queue>;
-  /** Idempotent: status back to `open`, closed_at cleared (plan §12 D2). */
+  /** Idempotent: status back to `open`, closed_at cleared. */
   reopenQueue(id: string): Promise<Queue>;
   /** Writes only the keys present in `update`; `{}` is a read. Never touches status or share_token. */
   updateQueue(id: string, update: QueueUpdate): Promise<Queue>;
@@ -68,7 +68,7 @@ export interface Store {
    * Returns undefined when the reviewer has judged every card.
    *
    * `pick.exclude` leaves cards out as if already judged, which is how the
-   * reviewer's prefetch asks "and after this one?" (plan-queue-ui §6.1).
+   * reviewer's prefetch asks "and after this one?".
    * `pick.prefer` wins a coverage tie, so the card the reviewer's browser has
    * already drawn is the one served when it is as good as any other.
    */
@@ -92,7 +92,7 @@ export interface Store {
   countsForQueue(queueId: string): Promise<QueueCounts>;
   /**
    * The latest judgment or reviewer visit in the queue, or null when nobody
-   * has arrived yet — "last activity" on the owner dashboard (plan §12 D1).
+   * has arrived yet — "last activity" on the owner dashboard.
    */
   lastActivityForQueue(queueId: string): Promise<string | null>;
 

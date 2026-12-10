@@ -1,5 +1,5 @@
 /**
- * Link names (design §8, §11.4). A slug is a *chosen* share token: it is the
+ * Link names. A slug is a *chosen* share token: it is the
  * path of the review link (`/r/jarvis-visualizer`) and the queue's handle in
  * every CLI command and MCP tool. Derived from the title unless the owner
  * names one, or asks for `random` — the unguessable 128-bit token.

@@ -1,5 +1,5 @@
 /**
- * One queue (plan §12 D1): the header everything hangs off, and the three
+ * One queue: the header everything hangs off, and the three
  * tabs. The data is loaded once here and handed down, so switching tabs costs
  * nothing and the live poll keeps running across the switch.
  *

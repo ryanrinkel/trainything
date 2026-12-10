@@ -1,5 +1,5 @@
 /**
- * Text item (design 7.4): ~18px, pre-wrap, 65ch, scrolls when long.
+ * Text item: ~18px, pre-wrap, 65ch, scrolls when long.
  * Serif reads better for prose (the RP case is dialogue lines); monospace when
  * the caller asked for it.
  */

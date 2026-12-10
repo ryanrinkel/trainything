@@ -1,5 +1,5 @@
 /**
- * The two modes whose answer is built up before it is sent (plan-modes §3).
+ * The two modes whose answer is built up before it is sent.
  *
  * `single`, `pair` and `choose` are one gesture: the tap *is* the verdict, and
  * nothing needs remembering. `select` and `match` are a few taps and a confirm

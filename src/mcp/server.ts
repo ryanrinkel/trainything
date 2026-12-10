@@ -1,5 +1,5 @@
 /**
- * The stdio MCP server (design §8.1, §8.4; plan P3).
+ * The stdio MCP server.
  *
  * A thin client over `client.ts`, exactly like the CLI — the HTTP seam is the
  * only thing either of them knows about. Three rules shape this file:
@@ -8,8 +8,8 @@
  *    to it. Diagnostics go to stderr.
  * 2. **`connect()` happens inside handlers, never at startup.** The MCP
  *    process must come up on a machine with no daemon and no home directory;
- *    the first tool call is what pays for auto-start (design §8.2).
- * 3. **No handler throws and no handler blocks on a human** (design §8.4).
+ *    the first tool call is what pays for auto-start.
+ * 3. **No handler throws and no handler blocks on a human**.
  *    Errors come back as `isError` text an agent can read and act on.
  */
 import path from 'node:path';
@@ -39,7 +39,7 @@ import { GUIDE, INSTRUCTIONS } from './guide.js';
 /**
  * Longer than the CLI's default because an agent's first call may be the one
  * that cold-starts the daemon, and a timeout here reads to the agent as "the
- * tool is broken" (design §8.2).
+ * tool is broken".
  */
 const CONNECT_TIMEOUT_MS = 20_000;
 

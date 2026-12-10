@@ -1,5 +1,5 @@
 /**
- * File item (design 7.4): the fallback that keeps the loop unbroken when a
+ * File item: the fallback that keeps the loop unbroken when a
  * kind has no viewer. Icon, filename, size, mime, download.
  */
 import type { ReviewerItem } from '../../core/model.js';

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# The reviewer UI gates (plan-queue-ui §6: U1 layout, U2 prefetch, U3 swipe,
-# U4 undo; plan-note §6: N1 the key that only types, N2 the way back;
-# plan-lightbox §4: L1 the light box) in
+# The reviewer UI gates (U1 layout, U2 prefetch, U3 swipe,
+# U4 undo; N1 the key that only types, N2 the way back;
+# L1 the light box) in
 # headless Chromium against a throwaway daemon.
 #
 #   pnpm test:ui                 # build, seed, run every gate

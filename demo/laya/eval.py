@@ -82,7 +82,7 @@ def score_model(directory: str | None, rows: list[dict], gold: dict[str, str], q
 
 
 def human_minutes(results_files: list[Path]) -> float:
-    """Reviewer time, from the `ms` on every judgment (§5.8)."""
+    """Reviewer time, from the `ms` on every judgment."""
     total_ms = 0
     for path in results_files:
         doc = json.loads(path.read_text(encoding="utf8"))
@@ -251,7 +251,7 @@ def main() -> int:
     ]
 
     if args.chart and scores:
-        # The three points of §5.2's chart: zero-shot at no human cost, round
+        # The three points of the chart: zero-shot at no human cost, round
         # one at what round one cost, round two at the total.
         points: list[tuple[str, float, float]] = []
         round_minutes = [human_minutes([p]) for p in results_files]

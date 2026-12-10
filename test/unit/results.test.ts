@@ -84,7 +84,7 @@ describe('golden files', () => {
     );
   });
 
-  // plan-modes §7: one golden per new mode, so a change to a verdict shape or
+  // One golden per new mode, so a change to a verdict shape or
   // a distribution shows up as a diff rather than as a surprise downstream.
   it('choose-results.json', () => {
     expectGolden('choose-results.json', renderResults(chooseDoc(), 'json').body);
@@ -275,7 +275,7 @@ describe('labels', () => {
   });
 
   // The counting modes swap the three yes/no tallies for `counts`, and every
-  // line carries `label` whatever the mode (plan-modes §2.5).
+  // line carries `label` whatever the mode.
   it('the counting modes carry counts instead of accept/reject/skip', () => {
     const first = labelsJsonl(chooseDoc()).split('\n')[0]!;
     expect(Object.keys(JSON.parse(first))).toEqual([

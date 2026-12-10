@@ -1,5 +1,5 @@
-// Record the reviewer's phone for the site's loop (PLAN-SITE §5.2), re-cut
-// for the card UI (PLAN-QUEUE-UI U5): real touch swipes, one docked reject
+// Record the reviewer's phone for the site's loop, re-cut
+// for the card UI: real touch swipes, one docked reject
 // with a typed reason, the stack moving up.
 // usage: node record.mjs <reviewer-url> <out-dir>
 import { chromium } from 'playwright-core';

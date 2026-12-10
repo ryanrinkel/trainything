@@ -4,7 +4,7 @@
   --bg: #f6f6f4; --panel: #ffffff; --fg: #16161a; --muted: #6a6a73; --line: #e3e3de;
   --accent: #2b5fd9; --link: #1f52c4; --accept: #1a7a4b; --reject: #b23a2f; --notice: #fdf6e3;
   --shadow: rgba(0,0,0,.08); --on-accent: #ffffff; --reject-ink: #b23a2f;
-  /* aliases the gesture drawings (copied from the modes plan) expect */
+  /* aliases the gesture drawings expect */
   --ink-3: var(--muted); --accent-ink: var(--link); --on-bar: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

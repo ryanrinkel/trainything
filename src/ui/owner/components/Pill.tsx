@@ -1,10 +1,10 @@
 /**
- * The small coloured words (plan §12 D1, D3): a queue's status, a card's
+ * The small coloured words: a queue's status, a card's
  * consensus and a judgment's verdict. Colour repeats what the word already
  * says, so nothing depends on seeing it.
  *
  * "done" is not a stored status: an open queue whose progress says done has
- * met its completion rule and is waiting for the owner (design §8.8).
+ * met its completion rule and is waiting for the owner.
  */
 import type { CardSummary, QueueStatus, Verdict } from '../../../core/model.js';
 import { consensusLabel, verdictLabel } from '../results.js';

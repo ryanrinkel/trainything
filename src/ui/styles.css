@@ -1,5 +1,5 @@
 /*
- * Reviewer UI styles (design 7.6: mobile-first, touch-first).
+ * Reviewer UI styles (mobile-first, touch-first).
  *
  * Rules of the house:
  *   - the card is the only thing that draws the eye; chrome stays quiet;
@@ -23,7 +23,7 @@
   --notice: #fdf6e3;
   --shadow: rgba(0, 0, 0, 0.08);
 
-  /* the reviewer's card system (plan-queue-ui §4.6); the owner's pages keep the above */
+  /* the reviewer's card system; the owner's pages keep the above */
   --page: #eef0f3;
   --surface: #ffffff;
   --tile: #e7eaf0;
@@ -381,7 +381,7 @@ body {
   overflow: auto;
 }
 
-/* a tap opens the light box (plan-lightbox) */
+/* a tap opens the light box */
 .image-stage.inspectable,
 .fit-stage.inspectable {
   cursor: zoom-in;
@@ -404,7 +404,7 @@ img.pixelated {
 }
 
 /*
- * The light box (plan-lightbox §3): the image alone over the whole screen.
+ * The light box: the image alone over the whole screen.
  * Pinch and pan are the browser's own; the backdrop around the image closes it.
  */
 .lightbox {
@@ -553,7 +553,7 @@ img.pixelated {
   color: var(--muted);
 }
 
-/* pair mode: stacked in portrait, side by side in landscape (design 7.3) */
+/* pair mode: stacked in portrait, side by side in landscape */
 
 .pair {
   display: grid;
@@ -600,7 +600,7 @@ img.pixelated {
   font-size: 16px;
 }
 
-/* ------------------------------------------- chips: choose and select (§3) */
+/* ------------------------------------------- chips: choose and select */
 
 /* A wrapping row in the queue's order. More than four options stack in
    portrait, where a wrapped row turns into a ragged block. */
@@ -686,7 +686,7 @@ img.pixelated {
   color: var(--muted);
 }
 
-/* --------------------------------------------------- match board (§3) */
+/* --------------------------------------------------- match board */
 
 /* Portrait puts the items to place above their targets; landscape sets the
    two columns side by side. Six per side is the ingest ceiling, so neither
@@ -913,7 +913,7 @@ img.pixelated {
 }
 
 /* =========================================================================
- * The reviewer's card (plan-queue-ui §4). Everything below is scoped to the
+ * The reviewer's card. Everything below is scoped to the
  * review screen, the landing and Done, so the owner's pages -- which share
  * this stylesheet -- look exactly as they did.
  * ========================================================================= */
@@ -1190,7 +1190,7 @@ img.pixelated {
 }
 
 /* Nobody copies a line they are judging, and a mouse drag across text would
-   otherwise select instead of swipe (§5.4). */
+   otherwise select instead of swipe. */
 .rv-mode-single .rv-card,
 .rv-mode-pair .rv-card {
   user-select: none;
@@ -1376,7 +1376,7 @@ img.pixelated {
   background: var(--tile);
 }
 
-/* pair: A and B, neutral (§4.4) */
+/* pair: A and B, neutral */
 .rv .pair-fit {
   flex: 1 1 auto;
   min-height: 0;
@@ -1497,7 +1497,7 @@ img.pixelated {
   max-width: none;
 }
 
-/* the target interstitial is a card on the stack like any other (§4.5) */
+/* the target interstitial is a card on the stack like any other */
 .rv-card-message {
   inset: 0 0 12px;
   align-items: center;
@@ -1528,7 +1528,7 @@ img.pixelated {
   padding: 0 16px;
 }
 
-/* the hidden optional note: its first words, one line (plan-note §4.3) */
+/* the hidden optional note: its first words, one line */
 .rv-addnote {
   min-width: 0;
 }
@@ -1553,7 +1553,7 @@ img.pixelated {
 /* --------------------------------------------------------------- the undo */
 
 /* the last verdict and the way back, on the right of the row under the card,
-   until the next verdict (plan-note §5.2) */
+   until the next verdict */
 .rv-undo {
   margin-left: auto;
   display: flex;
@@ -1743,7 +1743,7 @@ img.pixelated {
   text-align: center;
 }
 
-/* keycaps teach the keyboard, so only where there is one (§4.2) */
+/* keycaps teach the keyboard, so only where there is one */
 @media (hover: hover) and (pointer: fine) {
   .rv-keycap {
     display: inline-block;
@@ -1834,7 +1834,7 @@ img.pixelated {
 
 /* ------------------------------------------------ Send wears the verdict */
 
-/* plan-note §4.2: the button that throws the card looks like the one that
+/* The button that throws the card looks like the one that
    would have -- the reject's red, the accept's green, the skip's grey */
 .btn-send {
   display: inline-flex;

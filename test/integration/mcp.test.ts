@@ -1,5 +1,5 @@
 /**
- * MCP smoke (plan P3): a real MCP client over stdio against the real built
+ * MCP smoke: a real MCP client over stdio against the real built
  * server, which auto-starts a real daemon in a temp home.
  *
  * This is the one test that exercises what Claude Code actually runs —

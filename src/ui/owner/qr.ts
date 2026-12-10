@@ -1,5 +1,5 @@
 /**
- * The share link as a QR code (plan §12 D1): the owner holds up a phone rather
+ * The share link as a QR code: the owner holds up a phone rather
  * than typing a tunnel hostname.
  *
  * `qrcode-generator` is a devDependency on purpose. Vite bundles it into the

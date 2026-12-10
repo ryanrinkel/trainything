@@ -1,5 +1,5 @@
 /**
- * Reviewer cookies (design §11.4, plan P4).
+ * Reviewer cookies.
  *
  * The cookie is `<reviewer_id>.<base64url(HMAC-SHA256(secret, reviewer_id + "." + queue_id))>`.
  * Binding the queue id into the MAC means a cookie minted for one queue can

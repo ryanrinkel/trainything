@@ -1,5 +1,5 @@
 /**
- * The reviewer SPA (design 7). Three screens and one loop:
+ * The reviewer SPA. Three screens and one loop:
  *
  *   loading -> invalid            the token is not a queue
  *   loading -> landing            title + intro + Start / Continue

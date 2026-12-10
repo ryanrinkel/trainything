@@ -1,5 +1,5 @@
 /**
- * Review loop (design 7.2, plan-modes §3, plan-queue-ui §4). One card on a
+ * Review loop. One card on a
  * stack; the question pinned above it; the controls under it. Buttons,
  * keyboard and -- in single and side-by-side pair mode -- the swipe are all
  * live at once; buttons exist so nobody has to discover the keys or the
@@ -17,17 +17,17 @@
  * close the intro or the note, Z = undo (App.tsx owns that one, so it works
  * from the Done screen too). None of them fire while an image is open in the
  * light box, whose Escape only closes it. Enter in the note field only finishes typing
- * (NoteSheet.tsx handles it there; plan-note §4.1), so no key on a keyboard
+ * (NoteSheet.tsx handles it there), so no key on a keyboard
  * ever throws a card. In select and match Enter is Done when nothing else has
  * the key -- the confirm the CAPTCHA precedent asks for.
  *
  * The row under the card holds the note on the left -- "Add a note", or the
- * first words of a hidden one -- and the undo on the right (plan-note §5.2).
+ * first words of a hidden one -- and the undo on the right.
  *
  * The screen is exactly the visible viewport and never scrolls as a whole:
  * the header, the prompt and the controls keep their height and the card
  * takes what is left, so the question is on screen in every mode, with long
- * text and with the note open (plan-queue-ui §4.1, gate U1).
+ * text and with the note open.
  *
  * When the soft target is crossed an interstitial takes the card's place for
  * one beat -- Enter, or Keep going, and the card that was already loaded is
@@ -63,7 +63,7 @@ function swipeable(mode: string, card: ReviewerCard | null): boolean {
   return false;
 }
 
-/** Once per browser, touch screens only (§5.6). */
+/** Once per browser, touch screens only. */
 function wantsNudge(): boolean {
   try {
     if (typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches) return false;
@@ -202,12 +202,11 @@ export function Review({
     });
   }
 
-  // An open light box owns the keyboard: Escape closes it and nothing else
-  // (plan-lightbox §4 step 5).
+  // An open light box owns the keyboard: Escape closes it and nothing else.
   const lightboxOpen = useLightboxOpen();
   useKeys(keys, !lightboxOpen);
 
-  // A polite word for each verdict and where the reviewer now is (§5.5).
+  // A polite word for each verdict and where the reviewer now is.
   const [spoken, setSpoken] = useState('');
   const { judged, total, target } = flow.progress;
   const heard = useRef(0);
@@ -356,7 +355,7 @@ export function Review({
             {flow.noteText.trim() === '' ? (
               'Add a note'
             ) : (
-              // A hidden note is still armed, so it stays in sight (plan-note §4.3).
+              // A hidden note is still armed, so it stays in sight.
               <>
                 <span className="rv-addnote-text">{`“${flow.noteText.trim()}”`}</span>
                 <span className="rv-addnote-edit">· edit</span>

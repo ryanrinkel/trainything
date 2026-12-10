@@ -1,5 +1,5 @@
 /**
- * Gate U1 (plan-queue-ui §6): in every mode, at a small phone with its
+ * Gate U1: in every mode, at a small phone with its
  * toolbars showing, a tall phone and a landscape phone, with a long text card
  * and with the note sheet open, the question is fully inside the viewport --
  * and so are the controls, because the screen never scrolls as a whole.

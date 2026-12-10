@@ -1,9 +1,9 @@
 /**
- * The instructions text is the product surface an agent meets first (design
- * §8.3, plan P3: "write it as the first thing an agent that has never seen
- * TrainyThing reads"). These are the mechanical guards — length, and that
+ * The instructions text is the product surface an agent meets first: it is
+ * written as the first thing an agent that has never seen
+ * TrainyThing reads. These are the mechanical guards — length, and that
  * nothing an agent needs to name has fallen out of the text. The judgement
- * call (can an agent run design §5's two walkthroughs from this alone?) is a
+ * call (can an agent run the two walkthroughs from this alone?) is a
  * cold read, not an assertion.
  */
 import { describe, expect, it } from 'vitest';

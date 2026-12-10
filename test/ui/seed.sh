@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # The reviewer UI gates' fixture: a daemon on $TRAINYTHING_URL with one queue
-# per mode and state (plan-queue-ui §6). Run by test/ui/run.sh against a
+# per mode and state. Run by test/ui/run.sh against a
 # throwaway TRAINYTHING_HOME; expects `pnpm build` to have run.
 #
 #   TRAINYTHING_HOME=/tmp/x TRAINYTHING_URL=http://127.0.0.1:4797 bash test/ui/seed.sh
@@ -55,7 +55,7 @@ $T add cover test/fixtures/sprites >/dev/null
 # the gesture gate's own queues, so its verdicts are the only ones there
 $T create --title "Swipe" --slug swipe --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null
 $T add swipe test/fixtures/sprites >/dev/null
-# the note and undo gates' own queues (plan-note §6, gates N1 and N2): batch-07's
+# the note and undo gates' own queues: batch-07's
 # shape -- single mode, feedback on_reject -- plus the other feedback modes
 for spec in "note-why:on_reject" "note-req:required" "note-opt:optional" "back:on_reject" "back-opt:optional" "shut:on_reject"; do
   $T create --title "Batch 07 Mira sprites" --slug "${spec%%:*}" --feedback "${spec##*:}" --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null
@@ -63,7 +63,7 @@ for spec in "note-why:on_reject" "note-req:required" "note-opt:optional" "back:o
 done
 $T create --title "What is Peter doing? (note)" --slug note-select --mode select --feedback optional --identity anonymous --options "joke:A joke,taunt:A taunt,promise:A promise" --prompt "What is Peter doing in this line?" --order fixed >/dev/null
 $T add note-select test/fixtures/sprites >/dev/null
-# the light box gate's own queues (plan-lightbox §4, gate L1): sprites, two
+# the light box gate's own queues: sprites, two
 # images side by side, and an image stacked over a line, where a tap picks
 for slug in lightbox lightbox-mouse; do
   $T create --title "Batch 07 sprites" --slug "$slug" --identity anonymous --order fixed --prompt "Is this Mira, on model?" >/dev/null

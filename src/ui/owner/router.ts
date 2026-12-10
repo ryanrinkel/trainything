@@ -1,5 +1,5 @@
 /**
- * The dashboard's router (plan §12, "Tech"): four routes, the History API and
+ * The dashboard's router: four routes, the History API and
  * no dependency.
  *
  *   /                     the queue list

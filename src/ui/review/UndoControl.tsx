@@ -1,5 +1,5 @@
 /**
- * Undo (plan-note §5.2): the last verdict's word and a way back, in the row
+ * Undo: the last verdict's word and a way back, in the row
  * under the card -- "Rejected · Undo" -- until the next verdict changes the
  * word. No clock and no draining bar. The row sits outside the stage and the
  * sheet, so a phone keyboard going down neither covers it nor moves it. `Z`

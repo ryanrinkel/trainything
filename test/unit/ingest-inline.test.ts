@@ -163,7 +163,7 @@ describe('normalizeCards — defaults', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The three modes added by plan-modes §2.2. Ingest is the last place a bad
+// Choose, select and match. Ingest is the last place a bad
 // card can be stopped cheaply: after this it is rows, and the reviewer is the
 // one who finds out.
 // ---------------------------------------------------------------------------

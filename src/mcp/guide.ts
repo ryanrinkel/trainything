@@ -1,12 +1,12 @@
 /**
- * The text an agent reads before it ever calls a tool (design §8.3, plan P3).
+ * The text an agent reads before it ever calls a tool.
  *
  * `INSTRUCTIONS` is the MCP server's `instructions` field — it lands in the
  * agent's context at connect time, so it is short. `GUIDE` is the
  * `trainything://guide` resource, fetched on demand when the agent wants
  * detail.
  *
- * These were written and cold-read against design §5's two walkthroughs before
+ * These were written and cold-read against two written walkthroughs before
  * any tool code existed: an agent that has never seen TrainyThing must be able
  * to run both of them from this text alone. The checklist at the top of each
  * is the other half of that: the questions whose answers a queue needs, and
@@ -32,7 +32,7 @@ Read the trainything://guide resource for the full workflow, the mapping rules, 
 
 /**
  * The `trainything://guide` resource. Keep at or under 210 lines — it grew
- * with the mode family (plan-modes §2.7): five gestures and their two worked
+ * with the mode family: five gestures and their two worked
  * examples do not fit in the 150 the two-mode guide needed.
  */
 export const GUIDE = `# TrainyThing — the whole workflow

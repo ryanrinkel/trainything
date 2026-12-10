@@ -1,5 +1,5 @@
 /**
- * The review loop and the feedback state machine (design 7.2).
+ * The review loop and the feedback state machine.
  *
  * One hook owns everything between "a card is on screen" and "the next card is
  * on screen": fetching, timing, the note field for all four `feedback` modes,
@@ -38,7 +38,7 @@
  * walks that back. A reviewer who arrives already past the target never sees
  * it: crossing, not state.
  *
- * The stack (plan-queue-ui §6.1)
+ * The stack
  * ------------------------------
  * Every `next` and `judge` asks `ahead=1`, so the hook holds two cards: the
  * one on screen and `upcoming`, whose image is warmed before it is uncovered.
@@ -48,8 +48,8 @@
  * rare response that disagrees the card is swapped quietly. A failed judge
  * puts everything back: the card, the note, the count.
  *
- * Undo (design 7.2, plan-note §5)
- * -------------------------------
+ * Undo
+ * ----
  * `history` is this session's verdicts, newest last, each with the note it
  * was sent with and whether a note sheet was gating it. `recent` is the last
  * one. There is no clock: `undo` asks the server to take `recent` back (the
@@ -255,8 +255,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   );
 
   // `on_reject` has no reject to hang on outside single mode, so it reads as
-  // `optional` there: nothing gates the loop and a note can still ride along
-  // (plan-modes §2.8).
+  // `optional` there: nothing gates the loop and a note can still ride along.
   const canAddNote = feedback === 'optional' || (feedback === 'on_reject' && mode !== 'single');
 
   const fail = useCallback((err: unknown): void => {
@@ -468,7 +467,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
     (verdict: Verdict): boolean => {
       if (cardRef.current === null || lock.current) return false;
       // ms is measured card-shown -> verdict-chosen, so time spent typing a
-      // note is not counted against the decision (design 9).
+      // note is not counted against the decision.
       pendingMs.current = Math.max(0, Math.round(now() - shownAt.current));
       if (gatesVerdict(verdict)) {
         setPending(verdict);
@@ -533,7 +532,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
         setStoppedAtTarget(false);
         setTargetReached(false);
         setCard(last.card);
-        // Back as it stood the moment before Send (plan-note §5.3).
+        // Back as it stood the moment before Send.
         if (last.gated) {
           pendingMs.current = last.ms;
           setPending(last.verdict);
@@ -578,7 +577,7 @@ export function useJudgeFlow(options: JudgeFlowOptions): JudgeFlow {
   }, []);
 
   const noteGating = pending !== null && noteOpen;
-  // The label names the verdict the sheet is holding (plan-note §4.2).
+  // The label names the verdict the sheet is holding.
   const noteLabel =
     noteGating && pending !== null
       ? feedback === 'required'

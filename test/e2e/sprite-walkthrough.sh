@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# End-to-end: the sprite case (design §5.1) driven entirely through the CLI
-# against a detached daemon on a temporary home (plan §7 "End to end").
+# End-to-end: the sprite case driven entirely through the CLI
+# against a detached daemon on a temporary home.
 #
 #   pnpm test:e2e
 #
@@ -46,7 +46,7 @@ Q="$(node --input-type=module -e \
   'import fs from "node:fs"; process.stdout.write(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).queue_id)' \
   "$TMP/create.json")"
 [ -n "$Q" ] || fail "no queue_id in create output"
-# The link name is the queue's handle, and what `list` prints (design §8).
+# The link name is the queue's handle, and what `list` prints.
 SLUG="$(node --input-type=module -e \
   'import fs from "node:fs"; const r = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.stdout.write(r.queue.share_token ?? r.queue_id)' \
   "$TMP/create.json")"

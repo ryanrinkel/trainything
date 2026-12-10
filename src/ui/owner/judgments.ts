@@ -1,8 +1,8 @@
 /**
- * The Judgments tab's filter and sort (plan §12 D3).
+ * The Judgments tab's filter and sort.
  *
  * Viewing only: nothing here changes a judgment. Adjudication is a non-goal
- * (design §3) — the owner reads the disagreement and decides outside the tool.
+ * — the owner reads the disagreement and decides outside the tool.
  *
  * Both functions are pure over the results document so a 1,288-card queue can
  * be filtered, sorted and paged without another request.

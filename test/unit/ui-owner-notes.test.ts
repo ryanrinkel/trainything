@@ -1,5 +1,5 @@
 /**
- * The dashboard groups notes the way summary.md groups them (design §10.4).
+ * The dashboard groups notes the way summary.md groups them.
  * That is a promise: an owner reading the page and an agent reading the file
  * must count the same rejections. The rule that makes it work — a note belongs
  * to the verdict of the judgment that carried it, not to the card's consensus

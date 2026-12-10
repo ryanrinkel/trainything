@@ -1,5 +1,5 @@
 /**
- * Image fitting in the reviewer's card (plan-queue-ui §4.3).
+ * Image fitting in the reviewer's card.
  *
  * Pixel art scales by the largest whole number that fits, so every source
  * pixel becomes the same k x k block: a 64 px sprite in a 340 px box shows at

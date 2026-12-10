@@ -1,8 +1,8 @@
 /**
- * Judgments (plan §12 D3): every card with every verdict, note, timing and
+ * Judgments: every card with every verdict, note, timing and
  * reviewer, filterable and sortable, and nothing else.
  *
- * Viewing only. Adjudication is a non-goal (design §3) — there is no way to
+ * Viewing only. Adjudication is a non-goal — there is no way to
  * overrule a reviewer here, by design, and the page says so rather than
  * leaving the owner hunting for the button.
  *

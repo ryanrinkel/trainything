@@ -1,12 +1,12 @@
 /**
- * The note (plan-queue-ui §4.5, §5.3; plan-note §4): a bottom sheet with a
+ * The note: a bottom sheet with a
  * grab handle, under the card rather than over it, so the reviewer keeps
  * seeing what they are explaining. When it gates a verdict it takes the
  * controls' place -- Send, Skip note (on_reject) and Cancel are the only ways
  * on -- and when it is an optional note it sits above the controls, riding
  * along with the next verdict.
  *
- * The keyboard's key only types (plan-note §4.1). `Enter` in the field
+ * The keyboard's key only types. `Enter` in the field
  * finishes typing: the phone's keyboard goes down and focus moves to the
  * sheet's primary button (Send when the note is gating, Hide when it is
  * not), so a second `Enter` is a deliberate press of a button the reviewer

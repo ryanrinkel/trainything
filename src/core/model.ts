@@ -4,8 +4,8 @@
  * This file is the seam. Everything (store, routes, CLI, MCP, UI) imports
  * shapes from here. It must stay free of Node-only imports.
  *
- * Design reference: docs/DESIGN.md §6 (concepts), §8.8 (config surface),
- * §9 (data model), §11.3 (HTTP API).
+ * Covers the concepts, the queue's config surface, the data model and the
+ * HTTP API's shapes.
  */
 import { z } from 'zod';
 
@@ -14,7 +14,7 @@ import { z } from 'zod';
 // ---------------------------------------------------------------------------
 
 /**
- * The judgment shapes (plan-modes §1.1). Each is a gesture a stranger already
+ * The judgment shapes. Each is a gesture a stranger already
  * knows, and each yields a training-data shape the others cannot:
  *
  *   single  yes / no                  binary label
@@ -28,7 +28,7 @@ import { z } from 'zod';
 export const MODES = ['single', 'pair', 'choose', 'select', 'match'] as const;
 export type Mode = (typeof MODES)[number];
 
-/** The modes whose cards carry a closed set of answers (plan-modes §2.1). */
+/** The modes whose cards carry a closed set of answers. */
 export const OPTION_MODES = ['choose', 'select'] as const;
 export function usesOptions(mode: Mode): boolean {
   return mode === 'choose' || mode === 'select';
@@ -57,11 +57,11 @@ export type QueueStatus = (typeof QUEUE_STATUSES)[number];
  */
 export const SIDES = ['left', 'right'] as const;
 export type Side = (typeof SIDES)[number];
-/** At most this many items per side: the ceiling a 400 px phone can show (plan-modes §2.2). */
+/** At most this many items per side: the ceiling a 400 px phone can show. */
 export const MAX_ITEMS_PER_SIDE = 6;
 
 /**
- * What one reviewer said about one card (plan-modes §2.3).
+ * What one reviewer said about one card.
  *
  *   single, pair   a string, as it always was
  *   choose         an option id
@@ -98,12 +98,12 @@ export type ResultFormat = (typeof RESULT_FORMATS)[number];
 export type DoneReason = 'seen_all' | 'min_reviews' | 'deadline' | 'closed';
 
 // ---------------------------------------------------------------------------
-// Queue configuration (design §8.8 — the nine fields)
+// Queue configuration
 // ---------------------------------------------------------------------------
 
 /**
  * One answer a `choose` / `select` reviewer can give: the thirteenth config
- * field (plan-modes §2.1). `id` is what lands in the verdict and in every
+ * field. `id` is what lands in the verdict and in every
  * result format; `label` is what the chip says; `hint` sits under it.
  *
  * `skip` is reserved — it means "couldn't decide" in every mode and must never
@@ -177,7 +177,7 @@ export type ShareRequest = z.infer<typeof ShareRequestSchema>;
 export type QueueConfig = z.output<typeof QueueConfigSchema>;
 
 // ---------------------------------------------------------------------------
-// Stored rows (design §9)
+// Stored rows
 // ---------------------------------------------------------------------------
 
 export interface Queue {
@@ -270,7 +270,7 @@ export interface Judgment {
 }
 
 // ---------------------------------------------------------------------------
-// Ingest input shapes (design §8.6) — what callers send; ingest turns these
+// Ingest input shapes — what callers send; ingest turns these
 // into NewCard[] (below) before the store sees them.
 // ---------------------------------------------------------------------------
 
@@ -432,7 +432,7 @@ export interface NewJudgment {
 }
 
 // ---------------------------------------------------------------------------
-// Owner-facing API shapes (design §8.4, §11.3)
+// Owner-facing API shapes
 // ---------------------------------------------------------------------------
 
 export interface QueueCounts {
@@ -474,7 +474,7 @@ export interface QueueListEntry {
   status: QueueStatus;
   progress: { cards: number; judged: number; reviewers: number; contested: number; done: boolean };
   created_at: string;
-  /** latest judgment or reviewer visit, or null when nobody has arrived yet (plan §12 D1) */
+  /** latest judgment or reviewer visit, or null when nobody has arrived yet */
   last_activity_at: string | null;
 }
 
@@ -492,11 +492,11 @@ export interface ShareResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Owner dashboard (plan §12): the fourth client over the same HTTP API.
+// Owner dashboard: the fourth client over the same HTTP API.
 // ---------------------------------------------------------------------------
 
 /**
- * Body of `PATCH /api/queues/:id` (plan §12 D2). Every field is optional and
+ * Body of `PATCH /api/queues/:id`. Every field is optional and
  * only the fields present are changed; `null` clears a nullable one. `mode`
  * and `order` are accepted only while the queue has no cards (409 otherwise:
  * changing them mid-review would corrupt the data). `status` never travels
@@ -519,8 +519,7 @@ export const QueuePatchSchema = z
     /**
      * choose / select: the answer list. Once the queue has cards a label or a
      * hint may change and options may be appended, but removing one or
-     * changing an id is 409 — it would reinterpret verdicts already stored
-     * (plan-modes §2.1).
+     * changing an id is 409 — it would reinterpret verdicts already stored.
      */
     options: z.array(OptionSchema).min(2).max(12).optional(),
   })
@@ -555,7 +554,7 @@ export interface OwnerSessionResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Reviewer-facing API shapes (design §7, §11.3) — the SPA builds on these.
+// Reviewer-facing API shapes — the SPA builds on these.
 // ---------------------------------------------------------------------------
 
 export interface ReviewerItem {
@@ -632,7 +631,7 @@ export interface JoinResponse {
 /**
  * `upcoming` is present only when the request asked `?ahead=1`: the card that
  * would be served after `card` once `card` is judged, or null when there is
- * none. It is a hint for the browser's prefetch (plan-queue-ui §6.1), never a
+ * none. It is a hint for the browser's prefetch, never a
  * promise -- `next` stays the truth.
  */
 export type NextResponse =
@@ -664,7 +663,7 @@ export interface UndoResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Results (design §10)
+// Results
 // ---------------------------------------------------------------------------
 
 export interface CardSummary {
@@ -785,7 +784,7 @@ export interface ResultsDocument {
 /**
  * One line of labels.jsonl. Field order is part of the format — these files
  * get read by eye as often as by jq — and which fields are present follows the
- * queue's mode (plan-modes §2.5):
+ * queue's mode:
  *
  *   single, pair   {ref, label, verdict, accept, reject, skip, n, contested, notes}
  *   choose         {ref, label, verdict, counts, n, contested, notes}   verdict: an option id

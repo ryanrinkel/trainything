@@ -1,11 +1,11 @@
 /**
  * Static routes: the reviewer SPA at `/r/:token`, the owner dashboard at `/`
- * and `/q/*`, and the build assets both share at `/assets/*` (plan P2, §12).
+ * and `/q/*`, and the build assets both share at `/assets/*`.
  * Mounted last so it never shadows `/api`.
  *
  * The two HTML entries differ in who may ask for them. `/r/:token` is the
  * reviewer surface and the tunnel's whole reason to exist; the dashboard is an
- * owner surface, so over the tunnel `/` is a 404 (plan §12 "Where it lives").
+ * owner surface, so over the tunnel `/` is a 404.
  * The assets are fingerprinted bundle files with nothing owner-specific in
  * their URLs, so they stay open — the dashboard's data all comes from owner
  * routes, which need the cookie or the bearer token regardless.

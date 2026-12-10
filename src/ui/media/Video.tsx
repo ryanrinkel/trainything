@@ -1,7 +1,7 @@
 /**
- * Video item (design 7.4): the browser's own player, but playing the moment
+ * Video item: the browser's own player, but playing the moment
  * the card appears -- a reviewer judging a four-second clip should not have
- * to find the play button six times in a row (design 4.3: nothing interrupts
+ * to find the play button six times in a row (nothing interrupts
  * the loop). Loops, so a short clip can be watched twice without a gesture.
  *
  * Plays with sound when the browser allows it (it does once the reviewer has

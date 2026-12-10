@@ -1,5 +1,5 @@
 /**
- * Keyboard handling for the review loop (design 7.2).
+ * Keyboard handling for the review loop.
  *
  * One window-level listener, one map of normalised key names to handlers.
  * Letters arrive lower-cased; `?` arrives as `?`.

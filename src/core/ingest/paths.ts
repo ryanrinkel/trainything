@@ -1,5 +1,5 @@
 /**
- * Folder / paths ingest (design §8.6, "Folder / paths").
+ * Folder / paths ingest.
  *
  * Pure: extension tables and the path -> CardInput mapping, plus the
  * `items.jsonl` sidecar overlay. Nothing here touches the filesystem; the
@@ -66,7 +66,7 @@ function extOf(p: string): string {
 
 /**
  * Filename component of a local path or an `http(s)://` URL — the default
- * item `ref` (design §4 principle 6: the caller's ref wins, this is only the
+ * item `ref` (the caller's ref wins, this is only the
  * fallback when they gave none).
  */
 export function srcBasename(src: string): string {

@@ -93,7 +93,7 @@ describe('probeMedia', () => {
 });
 
 describe('LARGE_ITEM_BYTES', () => {
-  it('is 20 MB (design §14 q3)', () => {
+  it('is 20 MB', () => {
     expect(LARGE_ITEM_BYTES).toBe(20 * 1024 * 1024);
   });
 });

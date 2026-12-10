@@ -1,5 +1,5 @@
 /**
- * The share link's QR code (plan §12 D1). The library is a devDependency that
+ * The share link's QR code. The library is a devDependency that
  * Vite bundles into the dashboard, so nothing here reaches the published
  * package; what is worth pinning is that a tunnel-sized URL still produces a
  * matrix, that the quiet zone is in the viewBox, and that an impossible input

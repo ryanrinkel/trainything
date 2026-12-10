@@ -33,7 +33,7 @@ import { version } from './infra/version.js';
 // Shared plumbing
 // ---------------------------------------------------------------------------
 
-/** Every command that talks to a server takes these (design §11.2: one config value that matters). */
+/** Every command that talks to a server takes these (one config value that matters). */
 const serverArgs = {
   url: {
     type: 'string',
@@ -578,7 +578,7 @@ function openInBrowser(url: string): void {
   }
 }
 
-/** The dashboard is the daemon's root (plan §12 "Where it lives"). */
+/** The dashboard is the daemon's root. */
 async function openDashboard(args: ServerArgs): Promise<void> {
   const client = await connect(clientOptions(args));
   const url = `${client.baseUrl}/`;

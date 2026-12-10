@@ -1,5 +1,5 @@
 /**
- * The one number the reviewer sees (design 7.2).
+ * The one number the reviewer sees.
  *
  * A queue can carry a soft per-reviewer target. When it does, the counter reads
  * against the target and the queue total steps back into a small suffix. The

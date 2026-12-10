@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# End-to-end: the three modes plan-modes adds, created through the CLI, judged
+# End-to-end: choose, select and match, created through the CLI, judged
 # through curl the way a reviewer's browser would, and read back with one `jq`
-# per mode (plan-modes §7 "End to end").
+# per mode.
 #
 #   pnpm test:e2e:modes
 #

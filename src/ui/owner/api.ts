@@ -1,5 +1,5 @@
 /**
- * Owner API client (design §11.3 owner routes, plan §12).
+ * Owner API client.
  *
  * Owner routes want the bearer token, which a page cannot read off disk, so
  * the dashboard trades a loopback-only `POST /api/owner/session` for an

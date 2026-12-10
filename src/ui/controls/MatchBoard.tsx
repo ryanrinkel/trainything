@@ -1,5 +1,5 @@
 /**
- * The match board (plan-modes §3): the items to place on the left, the targets
+ * The match board: the items to place on the left, the targets
  * on the right, stacked one above the other in portrait.
  *
  * Tap a left item to arm it, tap a right item to pair them, and a numbered

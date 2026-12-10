@@ -1,5 +1,5 @@
 /**
- * Option chips — the control for `choose` and `select` (plan-modes §3).
+ * Option chips — the control for `choose` and `select`.
  *
  * One row, wrapping, in the queue's order: a chip row in the owner's order
  * already reads as a scale, which is why an ordered option set needs no

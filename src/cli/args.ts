@@ -1,5 +1,5 @@
 /**
- * Pure flag parsing for the CLI's ingest surface (design §8.5, §8.6).
+ * Pure flag parsing for the CLI's ingest surface.
  *
  * `add` grew a second dimension: as well as *where* the cards come from
  * (`paths`, `--manifest`, `--stdin`, `--from`) there is now *how a record

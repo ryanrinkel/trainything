@@ -1,8 +1,8 @@
 /**
- * Gate U4 (plan-queue-ui §5.7): undo after a swipe, after a button and after
+ * Gate U4: undo after a swipe, after a button and after
  * a key each leave no judgment behind and put the same card back on top. The
  * last card of a queue can be taken back from the Done screen. (The "six
- * seconds is too late" case went with the clock: plan-note §5.1, gate N2.)
+ * seconds is too late" case went with the clock: see gate N2.)
  */
 import { cardCentre, drag, fail, launch, ok, reviewerId, same, startQueue, topCard, verdictsBy, waitForNext } from './harness.mjs';
 

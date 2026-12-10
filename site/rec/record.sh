@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Re-record the site's twelve-second phone loop from the real reviewer UI
-# (PLAN-SITE §5.2, PLAN-QUEUE-UI U5). Run from the repo root after `pnpm build`:
+#. Run from the repo root after `pnpm build`:
 #
 #   bash site/rec/record.sh
 #

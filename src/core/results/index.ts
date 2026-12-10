@@ -1,5 +1,5 @@
 /**
- * The four result formats (design §10): one canonical document plus three
+ * The four result formats: one canonical document plus three
  * derived views. `renderResults` is what the CLI, the HTTP route and the MCP
  * tool all call, so a format is described in exactly one place.
  */

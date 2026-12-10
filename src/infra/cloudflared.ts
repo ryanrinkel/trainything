@@ -1,6 +1,5 @@
 /**
- * `TunnelProvider` over a cloudflared quick tunnel (design §11.1 Tunnel row,
- * §11.2, plan §5 P4).
+ * `TunnelProvider` over a cloudflared quick tunnel.
  *
  * The binary is looked up on `PATH` first, then in `~/.trainything/bin`, and
  * only then downloaded from the GitHub `latest` release — the order the plan's
@@ -8,11 +7,11 @@
  * manual install path so a broken download is a nuisance, not a dead end.
  *
  * Quick tunnels get a fresh random `*.trycloudflare.com` hostname on every
- * start, so tunnel lifetime = daemon lifetime (design §14 q5): the provider
+ * start, so tunnel lifetime = daemon lifetime: the provider
  * holds one child process and hands the same URL back to repeat `start` calls.
  *
  * This is an infra implementation, so `fs` / `child_process` live here and
- * nowhere above it (design §11.2). `fetchImpl` / `spawnImpl` keep it testable
+ * nowhere above it. `fetchImpl` / `spawnImpl` keep it testable
  * without the network.
  */
 import { spawn } from 'node:child_process';

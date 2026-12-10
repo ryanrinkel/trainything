@@ -376,7 +376,7 @@ describe('SqliteStore', () => {
     await expect(store.close()).resolves.toBeUndefined();
   });
 
-  // --- the mode columns (plan-modes §2.2, §2.3) ----------------------------
+  // --- the mode columns ----------------------------
 
   it('round-trips the queue and card answer lists, and an item side', async () => {
     const options = [

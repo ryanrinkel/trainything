@@ -1,5 +1,5 @@
 /**
- * The Hono app factory (plan §4, design §11.3).
+ * The Hono app factory.
  *
  * Route mounting and cross-cutting concerns (auth, error shape) live here;
  * handlers live in ./routes/*. Later phases fill in handlers without touching
@@ -21,7 +21,7 @@ import { constantTimeEqual, nowDate } from './util.js';
 
 /**
  * The owner cookie stands in for the bearer token only for a request a local
- * browser made to this daemon's own page (plan §12). Both halves matter: the
+ * browser made to this daemon's own page. Both halves matter: the
  * loopback checks keep the tunnel out, the same-origin check keeps another
  * site from driving the daemon with a cookie the browser would attach for it.
  */
@@ -32,7 +32,7 @@ function ownerSessionAuth(deps: AppDeps, c: Context): boolean {
 
 /**
  * Auth for owner routes — required even on localhost so a tunnel can never
- * reach them (design §11.4). The bearer token passes on its own, whatever the
+ * reach them. The bearer token passes on its own, whatever the
  * Origin: the CLI, the MCP server and curl send no Origin at all.
  */
 function ownerAuth(deps: AppDeps): MiddlewareHandler {
@@ -68,7 +68,7 @@ export function createApp(deps: AppDeps): Hono {
   app.use('/api/blobs/*', auth);
 
   // Outside the prefixes above on purpose: minting the cookie is what a page
-  // does *before* it has any credential (plan §12).
+  // does *before* it has any credential.
   app.route('/api', sessionRoutes(deps));
   app.route('/api', ownerRoutes(deps));
   app.route('/api/r', reviewerRoutes(deps));

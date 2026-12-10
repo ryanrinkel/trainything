@@ -1,9 +1,9 @@
 /**
- * Reviewer routes (design §7, §11.3). Mounted at `/api/r`; scoped by share
+ * Reviewer routes. Mounted at `/api/r`; scoped by share
  * token, never by the owner bearer token — the tunnel exposes exactly these.
  *
  * The share token is the only credential for reading a queue; the signed
- * cookie (§11.4) identifies *which* reviewer is judging. Media is the one
+ * cookie identifies *which* reviewer is judging. Media is the one
  * route that needs no cookie: `<img src>` cannot negotiate one, and the token
  * plus the queue-membership check is the auth.
  *
@@ -120,7 +120,7 @@ async function progressFor(deps: AppDeps, queue: Queue, reviewerId: string): Pro
 /**
  * Store shape → wire shape. `blob_sha` never crosses this line: bytes are
  * reachable only through `/api/r/:token/media/:item_id`, which re-checks queue
- * membership (design §11.4).
+ * membership.
  */
 async function toReviewerCard(
   deps: AppDeps,
@@ -305,7 +305,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
 
     // A duplicate (card, reviewer) raises DuplicateJudgmentError → 409, and
     // the client fetches `next`. That is the once-per-reviewer invariant
-    // (design §8.8) enforced at the last possible moment.
+    // enforced at the last possible moment.
     const judgment = await deps.store.insertJudgment({
       id: newId('j'),
       card_id: req.card_id,
@@ -334,7 +334,7 @@ export function reviewerRoutes(deps: AppDeps): Hono {
     const { queue, reviewer } = await resolve(deps, c);
     if (reviewer === undefined) return c.json({ error: 'join first' }, 401);
 
-    // Plan-note §5.1: no clock. A reviewer may take back their newest
+    // No clock. A reviewer may take back their newest
     // judgment in an open queue, one step at a time; a closed queue keeps
     // what it was closed with.
     if (queue.status === 'closed') throw new ConflictError('queue is closed');

@@ -1,5 +1,5 @@
 /**
- * Plan §4's seam rule, enforced: `src/core/**` is pure app logic and may not
+ * The seam rule, enforced: `src/core/**` is pure app logic and may not
  * reach for infra or for Node's filesystem / database / process modules.
  * `node:path` is allowed (string manipulation); `node:crypto` is not, because
  * core uses Web Crypto so it stays runtime-agnostic (see core/ids.ts).

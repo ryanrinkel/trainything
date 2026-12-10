@@ -51,7 +51,7 @@ def main() -> int:
     print(f"wrote {len(rows)} lines to ask again ({len(rejected)} rejected, {len(contested)} contested)")
     print(f"reject rate: {rate:.1%} of {judged} judged")
     if rate > 1 / 3:
-        print("  over a third — `choose` was the right mode for round two after all (§5.8)")
+        print("  over a third — `choose` was the right mode for round two after all")
     return 0
 
 

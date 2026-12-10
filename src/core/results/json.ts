@@ -1,5 +1,5 @@
 /**
- * results.json — the canonical results document (design §10.1).
+ * results.json — the canonical results document.
  *
  * Everything else (labels, preferences, summary) is derived from this, so this
  * builder is the only place that reads raw rows. Output must be deterministic:
@@ -7,7 +7,7 @@
  *
  * Pure: paths are decided by the caller and handed in as `itemSrc`, because
  * "relative blobs/<sha>.png when written with --out, absolute local path when
- * returned inline" (design §10.1) is an infra decision.
+ * returned inline" is an infra decision.
  */
 import { summarizeCard } from '../consensus.js';
 import type {
@@ -135,7 +135,7 @@ export function buildResults(input: BuildResultsInput): ResultsDocument {
 
   // NOTE: every field of `summary` except `notes` counts CARDS, not judgments.
   // `accept: 28` means 28 cards whose consensus is accept — which is what makes
-  // design §10.4's "40 cards · 28 accept (70%) · 12 reject" add up. `notes` is
+  // the summary's "40 cards · 28 accept (70%) · 12 reject" add up. `notes` is
   // the odd one out: it counts judgments carrying a note, because that is the
   // size of the payload an agent is about to read.
   let judged = 0;

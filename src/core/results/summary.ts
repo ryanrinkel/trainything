@@ -1,5 +1,5 @@
 /**
- * summary.md — for LLMs (design §10.4, plan-modes §2.5).
+ * summary.md — for LLMs.
  *
  * "Numbers help; notes are the payload." One headline of counts, then — in the
  * modes that have one — the distribution the question was asked to get, then

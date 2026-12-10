@@ -1,5 +1,5 @@
 /**
- * Copy a link (plan §12 D1). The clipboard API needs a user gesture and a
+ * Copy a link. The clipboard API needs a user gesture and a
  * secure context; `http://127.0.0.1` counts as one, but a tunnel-origin tab or
  * an old browser may not, so a failure falls back to selecting the text and
  * says what happened rather than silently doing nothing.

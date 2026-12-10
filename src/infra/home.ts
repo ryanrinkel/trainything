@@ -1,11 +1,11 @@
 /**
- * `~/.trainything` — the one directory (design §11.1).
+ * `~/.trainything` — the one directory.
  *
  *   trainything.db  blobs/  bin/  config.json  server.pid  server.log
  *
  * `TRAINYTHING_HOME` overrides the location. `config.json` holds the owner
  * bearer token and the reviewer-cookie secret, generated on first run and
- * written 0600 (design §11.4).
+ * written 0600.
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';

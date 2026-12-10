@@ -9,5 +9,5 @@ coverage/
 .wrangler/
 site/.dev.vars
 
-# Planning and design docs stay local; they are not part of the published repo
+# Local notes
 docs/

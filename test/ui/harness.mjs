@@ -132,7 +132,7 @@ export function same(actual, expected, what) {
   if (a !== e) fail(`${what}: got ${a}, wanted ${e}`);
 }
 
-/** Type a note into the open note field, as a reviewer would (plan-note gate N1). */
+/** Type a note into the open note field, as a reviewer would. */
 export async function typeNote(page, text) {
   const field = page.locator('#note-field');
   await field.waitFor();

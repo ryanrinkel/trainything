@@ -1,5 +1,5 @@
 /**
- * Media probing (plan §5 P1 "Probe"; plan §3: image-size instead of sharp).
+ * Media probing (image-size instead of sharp).
  *
  * Both probes are best-effort. Dimensions and durations are display hints for
  * the reviewer surface — a queue must still ingest when a file is exotic or
@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { imageSize } from 'image-size';
 
 /**
- * Design §14 q3 ("large media over a tunnel"): warn rather than refuse.
+ * Large media over a tunnel: warn rather than refuse.
  * A free quick tunnel makes anything past this size painful to review.
  */
 export const LARGE_ITEM_BYTES = 20 * 1024 * 1024;
@@ -40,7 +40,7 @@ function run(cmd: string, args: string[]): Promise<{ ok: boolean; stdout: string
 }
 
 /**
- * Duration via ffprobe when it is on PATH (design §11.1: "ffprobe when
+ * Duration via ffprobe when it is on PATH ("ffprobe when
  * present"). `kind` is accepted so audio/video can diverge later; today the
  * container-level duration answers both.
  */

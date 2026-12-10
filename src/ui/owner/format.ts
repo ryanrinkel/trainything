@@ -1,5 +1,5 @@
 /**
- * Small formatters the dashboard shares (plan §12 D1).
+ * Small formatters the dashboard shares.
  *
  * The owner reads times ("3 min ago"), counts ("1,288") and durations
  * ("1.2 s") on every screen, so the arithmetic lives here once and is pinned

@@ -1,5 +1,5 @@
 /**
- * Pidfile plumbing (plan P1 "Daemon"). Spawning a real detached server is the
+ * Pidfile plumbing. Spawning a real detached server is the
  * e2e script's job; these are the pure parts.
  */
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

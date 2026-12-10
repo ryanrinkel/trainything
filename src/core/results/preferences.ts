@@ -1,6 +1,6 @@
 /**
  * preferences.jsonl — pair mode only, in the shape DPO-style trainers expect
- * (design §10.3). One line per pair with a consensus winner.
+ *. One line per pair with a consensus winner.
  *
  * `chosen` / `rejected` carry ref, src and text so a consumer can rebuild the
  * pair without going back to results.json.
@@ -8,7 +8,7 @@
 import type { PreferenceLine, ResultsCard, ResultsDocument, ResultsItem } from '../model.js';
 
 export interface PreferenceOptions {
-  /** Include contested pairs (design §10.3's `--include-contested`). */
+  /** Include contested pairs. */
   includeContested?: boolean;
 }
 

@@ -1,5 +1,5 @@
 /**
- * Add cards by drag-and-drop (plan §12 D2).
+ * Add cards by drag-and-drop.
  *
  * The mapping from a drop to `CardInput[]` lives in `cards.ts` and is tested
  * there; this component is the upload loop and the copy around it. The

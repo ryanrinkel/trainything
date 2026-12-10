@@ -1,5 +1,5 @@
 /**
- * The three checks the owner cookie rests on (plan §12, design §11.4), one at
+ * The three checks the owner cookie rests on, one at
  * a time. Each is a pure function, so this file never starts a server: the
  * integration side of the same rules lives in test/integration/dashboard.test.ts.
  */

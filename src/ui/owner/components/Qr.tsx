@@ -1,5 +1,5 @@
 /**
- * The share link as a QR code (plan §12 D1): "Scan on a phone".
+ * The share link as a QR code: "Scan on a phone".
  *
  * Inline SVG, dark modules drawn in the page's foreground colour on the panel
  * colour, with a quiet zone in the viewBox. No `<img>`, so it inherits the

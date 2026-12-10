@@ -1,5 +1,5 @@
 /**
- * The card stack (plan-queue-ui §4.1, §5): the card on top, the next one
+ * The card stack: the card on top, the next one
  * behind it as an edge, and any card on its way out.
  *
  * Every card is keyed by its id and walks the same path -- under -> top ->
@@ -38,7 +38,7 @@ function offscreen(verdict: Verdict, width: number): { transform: string; opacit
   return { transform: `translate(${dir * width * 1.5}px, 40px) rotate(${dir * 22}deg)`, opacity: 1 };
 }
 
-/** Where a docked card rests: a third of the way out toward its verdict, stamp showing (§5.3). */
+/** Where a docked card rests: a third of the way out toward its verdict, stamp showing. */
 function dockTransform(verdict: Verdict, width: number): string {
   const dir = throwDirection(verdict);
   if (dir === 0 || dir === null) return 'translate(0px, 24%)';
@@ -56,7 +56,7 @@ export interface StackProps {
   upcoming: ReviewerCard | null;
   recent: RecentVerdict | null;
   undone: RecentVerdict | null;
-  /** the verdict a note is gating: the card docks toward it (§5.3) */
+  /** the verdict a note is gating: the card docks toward it */
   pending: Verdict | null;
   /** the top card can be swiped */
   swipe: boolean;
@@ -67,7 +67,7 @@ export interface StackProps {
   body: (card: ReviewerCard, role: Role) => ReactNode;
   /** shown in the stage when there is no card */
   empty: ReactNode;
-  /** run the first-card nudge (§5.6) */
+  /** run the first-card nudge */
   nudge: boolean;
   onNudged: () => void;
 }
@@ -169,9 +169,9 @@ function StackCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
 
-  // An undo brings the card back in from the side it left (§5.7) -- to the
+  // An undo brings the card back in from the side it left -- to the
   // dock when a note was gating it, so it stands as it did before Send
-  // (plan-note §5.3). The dock is set here, under the animation, so the
+  //. The dock is set here, under the animation, so the
   // docking effect below finds it already there and has nothing to move.
   useLayoutEffect(() => {
     const el = ref.current;
@@ -197,7 +197,7 @@ function StackCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enterFrom?.seq]);
 
-  // Docked (§5.3): a gated verdict holds the card a third of the way out,
+  // Docked: a gated verdict holds the card a third of the way out,
   // stamp showing, while the note sheet is up. Cancel springs it back.
   const wasDocked = useRef(false);
   useLayoutEffect(() => {
@@ -219,7 +219,7 @@ function StackCard({
     }
   }, [docked, top, stack.mode]);
 
-  // The first-card nudge (§5.6): a 24 px shake left and right, once.
+  // The first-card nudge: a 24 px shake left and right, once.
   const nudgeRef = useRef<Animation | null>(null);
   function cancelNudge(): void {
     nudgeRef.current?.cancel();

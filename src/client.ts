@@ -1,5 +1,5 @@
 /**
- * The owner API client (design §8.1, §8.2; plan P1 `client.ts`).
+ * The owner API client.
  *
  * The CLI and the MCP server are both thin clients over HTTP — this file is
  * the "thin". It also carries auto-start: check `/health`, and if the base URL
@@ -73,7 +73,7 @@ function homeDir(opts?: ClientOptions): string {
 
 /**
  * Precedence: explicit option, then the environment, then `config.json`, then
- * the default port. One value decides local versus hosted (design §11.2).
+ * the default port. One value decides local versus hosted.
  */
 export function resolveBaseUrl(opts?: ClientOptions): string {
   if (opts?.baseUrl !== undefined && opts.baseUrl !== '') return stripSlash(opts.baseUrl);
@@ -235,7 +235,7 @@ export class OwnerClient {
 
   /**
    * Settings only. `mode` and `order` are refused once the queue has cards,
-   * and `slug` renames the link (plan §12 D2); `status` never travels here.
+   * and `slug` renames the link; `status` never travels here.
    */
   patchQueue(id: string, patch: QueuePatch): Promise<PatchQueueResponse> {
     return this.json('PATCH', `/api/queues/${encodeURIComponent(id)}`, { json: patch });
@@ -243,7 +243,7 @@ export class OwnerClient {
 
   /**
    * With `out` the server writes the file and answers `{path, bytes, format}`;
-   * without it the rendered document comes back inline (design §10.1).
+   * without it the rendered document comes back inline.
    */
   async results(id: string, opts?: ResultsOptions): Promise<ResultsResponse> {
     const query: Record<string, string | undefined> = {
@@ -266,7 +266,7 @@ export class OwnerClient {
 
   uploadBlob(bytes: Uint8Array, mime: string): Promise<{ sha256: string; bytes: number; mime: string }> {
     // A raw body is enough and avoids a multipart encoder; the server accepts
-    // both (design §11.3).
+    // both.
     return this.json('POST', '/api/blobs', {
       body: bytes as unknown as BodyInit,
       contentType: mime === '' ? 'application/octet-stream' : mime,
@@ -285,7 +285,7 @@ async function probeHealth(client: OwnerClient, timeoutMs: number): Promise<bool
 
 /**
  * A ready client. Spawns the daemon when the configured base URL is local and
- * nothing answers `/health` (design §8.2).
+ * nothing answers `/health`.
  */
 export async function connect(opts?: ClientOptions): Promise<OwnerClient> {
   const dir = homeDir(opts);

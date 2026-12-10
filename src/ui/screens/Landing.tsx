@@ -1,8 +1,8 @@
 /**
- * Landing (design 7.1). Title, the owner's intro, and one button.
+ * Landing. Title, the owner's intro, and one button.
  *
  * A stranger has to understand the job before the first card, so the button is
- * followed by a single plain sentence naming the controls -- design 3, goal 2:
+ * followed by a single plain sentence naming the controls:
  * zero training, like a CAPTCHA.
  *
  * Two quiet lines come from the queue itself: its default question, so nobody

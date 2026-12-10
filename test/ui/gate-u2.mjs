@@ -1,5 +1,5 @@
 /**
- * Gate U2 (plan-queue-ui §6.1): over a throttled connection (Chromium's "Fast
+ * Gate U2: over a throttled connection (Chromium's "Fast
  * 4G"), the next card is fully drawn by the time the previous one has
  * finished leaving -- twelve cards in a row, at a brisk reviewer's pace, on a
  * coverage-order queue, where `upcoming` is only a hint. And the card on

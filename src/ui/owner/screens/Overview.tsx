@@ -1,5 +1,5 @@
 /**
- * Overview (plan §12 D1): the answers to "where is the link", "how far along
+ * Overview: the answers to "where is the link", "how far along
  * is it", "who is reviewing", "what did they say" and "how do I get the data
  * out", in that order, because that is the order the questions arrive in.
  *
@@ -28,7 +28,7 @@ const DONE_REASONS: Record<DoneReason, string> = {
   closed: 'you closed it',
 };
 
-/** The completion rule as a sentence (design §8.8, "Completion semantics"). */
+/** The completion rule as a sentence. */
 export function completionWords(queue: Queue): string {
   const min = queue.completion.min_reviews_per_card;
   const deadline = queue.completion.deadline;

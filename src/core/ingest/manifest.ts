@@ -1,5 +1,5 @@
 /**
- * JSONL manifest ingest (design §8.6, "Manifest (JSONL)") — the universal
+ * JSONL manifest ingest — the universal
  * path. One card per line, short or long form. Errors name the line, because
  * a manifest is usually machine-generated and the line number is the only
  * thing that maps back to the generator.

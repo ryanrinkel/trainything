@@ -1,5 +1,5 @@
 /**
- * The owner dashboard (plan §12). Four screens over the same HTTP API the CLI
+ * The owner dashboard. Four screens over the same HTTP API the CLI
  * and the MCP server use:
  *
  *   /                     every queue, newest first
@@ -8,7 +8,7 @@
  *   /q/<slug>/judgments   every card with every verdict and note
  *
  * It lives at the daemon's root, which means loopback: the owner cookie is
- * handed out only there (design §11.4), so a page that cannot get one is a
+ * handed out only there, so a page that cannot get one is a
  * page opened somewhere else, and says so instead of failing per panel.
  */
 import { useEffect, useState } from 'react';

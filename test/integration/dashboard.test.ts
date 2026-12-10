@@ -1,6 +1,5 @@
 /**
- * The owner dashboard's auth and its two static entries, in process
- * (plan §12 "Auth — the part with weight", design §11.4).
+ * The owner dashboard's auth and its two static entries, in process.
  *
  * Every test here is about who is allowed to ask, not what comes back: the
  * owner routes' own behaviour lives in owner.test.ts. The remote address is a
@@ -228,7 +227,7 @@ describe('owner dashboard', () => {
     expect((await queues({ Cookie: extended, Origin: ORIGIN })).status).toBe(401);
 
     // A reviewer cookie is a different MAC domain, so it is not an owner one
-    // even presented under the owner's name (design §11.4).
+    // even presented under the owner's name.
     const reviewer = `${OWNER_COOKIE}=${signReviewer(SECRET, 'rv_ana', 'q_batch07')}`;
     expect((await queues({ Cookie: reviewer, Origin: ORIGIN })).status).toBe(401);
 

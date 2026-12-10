@@ -1,5 +1,5 @@
 /**
- * The light box (plan-lightbox §3): a tap on an image opens it over the whole
+ * The light box: a tap on an image opens it over the whole
  * screen on a dark backdrop, fitted to the viewport, nothing else visible.
  * Pinch and pan are the browser's own (`touch-action` on the overlay; the
  * viewport meta does not block scaling). It closes on a tap on the backdrop,
@@ -13,7 +13,7 @@
  * handlers.
  *
  * While one is open `useLightboxOpen()` is true, and the review loop's keys
- * stand down (plan-lightbox §4 step 5), so Escape only closes the light box.
+ * stand down, so Escape only closes the light box.
  *
  * The back button: opening pushes one history entry at the same URL, and
  * popping it closes the light box. Closing any other way takes that entry back

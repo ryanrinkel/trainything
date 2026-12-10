@@ -144,7 +144,7 @@ describe('contestedCount', () => {
 });
 
 // ---------------------------------------------------------------------------
-// The three modes added by plan-modes §2.4. One rule, three readings, and the
+// Choose, select and match. One rule, three readings, and the
 // readings differ exactly where "majority" has to mean something new.
 // ---------------------------------------------------------------------------
 

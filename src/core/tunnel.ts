@@ -1,7 +1,7 @@
 /**
- * TunnelProvider: exposes the local server on a public URL (design §11.2).
+ * TunnelProvider: exposes the local server on a public URL.
  * Local: cloudflared quick tunnel. Hosted later: none.
- * Tunnel lifetime = daemon lifetime (design §14 q5, plan P4).
+ * Tunnel lifetime = daemon lifetime.
  */
 export interface TunnelProvider {
   /** Starts a tunnel to `localUrl` (idempotent: returns the live one if running). */

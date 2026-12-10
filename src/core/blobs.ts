@@ -1,5 +1,5 @@
 /**
- * BlobStore: content-addressed bytes (design §8.7, §11.2).
+ * BlobStore: content-addressed bytes.
  * Local: ~/.trainything/blobs/<sha256>. Hosted later: S3/R2.
  */
 export interface BlobStore {

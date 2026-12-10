@@ -1,5 +1,5 @@
 /**
- * The thin progress bar (plan §12 D1). Same tokens as the reviewer's counter,
+ * The thin progress bar. Same tokens as the reviewer's counter,
  * so the two surfaces read as one product; the number beside it is the fact,
  * the bar is the glance.
  */

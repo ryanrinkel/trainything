@@ -1,5 +1,5 @@
 /**
- * An internal link (plan §12, "Tech"): a real `<a href>` so it can be
+ * An internal link: a real `<a href>` so it can be
  * middle-clicked, copied and read by a screen reader, with a click handler
  * that keeps navigation in the page.
  *

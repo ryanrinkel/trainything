@@ -1,5 +1,5 @@
 /**
- * BlobStore on disk: `<dir>/<sha256>` (design §11.2, §8.7).
+ * BlobStore on disk: `<dir>/<sha256>`.
  *
  * Content addressed, so a write is only ever "create if absent". Writes go to
  * a temp file in the same directory and are renamed into place, so a crash

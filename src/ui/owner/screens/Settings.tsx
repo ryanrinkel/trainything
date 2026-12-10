@@ -1,6 +1,6 @@
 /**
- * Settings (plan §12 D1 read-only, D2 the form): the twelve config fields
- * (design §8.8) edited in place, with one Save button and the reviewer's
+ * Settings: the twelve config fields
+ * edited in place, with one Save button and the reviewer's
  * landing page previewed beside them.
  *
  * Two fields carry consequences the owner has to see before they act:
@@ -8,7 +8,7 @@
  *   - `slug` is the review link. Renaming it kills the old one, so the warning
  *     appears the moment the field differs, not after the save.
  *   - `mode` and `order` are locked once the queue has cards, because changing
- *     them mid-review would corrupt the data (plan §12 D2). The server answers
+ *     them mid-review would corrupt the data. The server answers
  *     409; the form does not let it get that far.
  *
  * Close and reopen live here too, each stating what a reviewer will see.
@@ -65,7 +65,7 @@ function optionIdFrom(label: string, taken: ReadonlySet<string>): string {
 }
 
 /**
- * The answer list (plan-modes §4). Labels and hints stay editable for the life
+ * The answer list. Labels and hints stay editable for the life
  * of the queue — they are what the reviewer reads, not what the data says —
  * and new options can be appended at any time. Ids go read-only the moment
  * cards exist, and rows stop being removable, because a stored verdict is an

@@ -1,5 +1,5 @@
 /**
- * Done (design 7.5). Say why the loop ended, in the reviewer's terms, and show
+ * Done. Say why the loop ended, in the reviewer's terms, and show
  * what they did.
  *
  * Four of the five reasons come from the server. The fifth, `target`, never
