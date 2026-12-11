@@ -38,6 +38,7 @@
     "build": "pnpm run build:server && pnpm run build:ui",
     "build:server": "tsdown",
     "build:ui": "vite build",
+    "build:try": "vite build --config vite.try.config.ts",
     "dev:ui": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",

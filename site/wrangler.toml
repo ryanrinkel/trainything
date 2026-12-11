@@ -8,3 +8,11 @@ compatibility_date = "2026-09-01"
 [[kv_namespaces]]
 binding = "WAITLIST"
 id = "51b36d9ce95f47ae8f07014f518384ef"
+
+# The demo queue's vote counter. Create it once with
+# `npx wrangler d1 create trainything-try`, put the id it prints here, then
+# `npx wrangler d1 execute trainything-try --remote --file=schema.sql`.
+[[d1_databases]]
+binding = "TRY"
+database_name = "trainything-try"
+database_id = "5c6149a2-0338-4f4d-af0f-1e7e9534eefb"

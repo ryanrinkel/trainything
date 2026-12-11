@@ -15,5 +15,5 @@
     "isolatedModules": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "test", "*.config.ts"]
+  "include": ["src", "test", "site/try-src", "*.config.ts"]
 }

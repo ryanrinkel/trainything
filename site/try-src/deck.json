@@ -1,0 +1,21 @@
+{
+  "title": "A sample queue",
+  "intro": "Five cards, half a minute. Mira has a **red bob** and a **green scarf**: reject anything off-model.",
+  "prompt": "Good enough to ship?",
+  "cards": [
+    { "id": "mira-01", "ref": "mira-01.png", "image": "mira-01.png" },
+    { "id": "mira-02", "ref": "mira-02.png", "image": "mira-02.png" },
+    {
+      "id": "blurb-03",
+      "ref": "blurb-03.txt",
+      "text": "Meet the AquaPure bottle.\n\nIt keeps your water wet for up to 24 hours, so you can elevate your hydration journey, today and tomorrow and today."
+    },
+    { "id": "mira-04", "ref": "mira-04.png", "image": "mira-04.png" },
+    {
+      "id": "survey-1",
+      "ref": "survey-1",
+      "prompt": "True for you? Accept if it is.",
+      "text": "“Checking AI output is the slowest part of my work.”\n\nAnonymous: only the tally is kept."
+    }
+  ]
+}

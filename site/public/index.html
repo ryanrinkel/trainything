@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Turn a batch of generated outputs into human feedback an agent can use</title>
-<meta name="description" content="Send your data to a queue. Share that queue with friends or colleagues for review. Get quick feedback from real humans.">
+<title>TrainyThing: Keep Humans in the loop</title>
+<meta name="description" content="Your agent sends a batch of outputs. People judge them on a phone, one tap each, and the verdicts come back as data the agent can use.">
 <link rel="canonical" href="https://trainything.ryanrinkel.online/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://trainything.ryanrinkel.online/">
-<meta property="og:title" content="Turn a batch of generated outputs into human feedback an agent can use">
-<meta property="og:description" content="Send your data to a queue. Share that queue with friends or colleagues for review. Get quick feedback from real humans.">
+<meta property="og:title" content="TrainyThing: Keep Humans in the loop">
+<meta property="og:description" content="Your agent sends a batch of outputs. People judge them on a phone, one tap each, and the verdicts come back as data the agent can use.">
 <meta property="og:image" content="https://trainything.ryanrinkel.online/media/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
@@ -18,182 +18,135 @@
 <link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<div class="wrap">
 
-<header class="top">
+<header class="top wrap">
   <a class="brand" href="/">Train<b>y</b>Thing</a>
-  <a class="mail" href="mailto:ryan.r.rinkel@gmail.com">ryan.r.rinkel@gmail.com</a>
+  <nav aria-label="Site">
+    <a href="#pricing">Pricing</a>
+    <a href="https://www.npmjs.com/package/trainything">npm</a>
+  </nav>
 </header>
 
 <main>
-<section class="hero" style="border-top:0;margin-top:0;padding-top:20px">
-  <div class="hero-grid">
-  <div class="hero-text">
-  <h1>Turn a batch of generated outputs into human feedback an agent can use.</h1>
-  <p class="sub">Send your data to a queue. Share that queue with friends or colleagues for review. Get quick feedback from real humans.</p>
 
-  <div class="cmd" id="cmd">
-    <code><span class="p">$</span> npx -y trainything</code>
-    <a class="pill live" id="cmd-pill" href="https://www.npmjs.com/package/trainything">on npm</a>
-    <button class="copy" id="copy" type="button">Copy</button>
+<section id="try" class="hero wrap">
+  <div class="intro">
+    <h1>Keep Humans in the loop.</h1>
+    <p class="sub">Your agent sends a batch of outputs. People judge them on a phone, one tap each, and the verdicts come back as data the agent can use.</p>
+    <p class="real">This is a real queue. Swipe right to keep, left to reject.</p>
   </div>
-
-  <form class="join" id="join" action="/api/waitlist" method="post" novalidate>
-    <div class="row">
-      <input type="email" name="email" id="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required aria-label="Email address">
-      <button type="submit">Tell me</button>
+  <div class="phone">
+    <img src="/media/loop.jpg" alt="The reviewer screen: a sprite on a card, with Reject, Skip and Accept buttons below." width="332" height="720" decoding="async">
+    <iframe id="demo" src="/try/?embed=1" title="A sample TrainyThing queue of five cards"></iframe>
+  </div>
+  <div class="readback">
+    <h2>What your agent reads</h2>
+    <div class="lines" id="readback" role="log" aria-live="polite" tabindex="0"><p>One line per swipe.</p></div>
+  </div>
+  <div class="start">
+    <div class="cmd">
+      <code><span aria-hidden="true">$ </span>npx trainything</code>
+      <button type="button" data-copy="npx trainything">Copy</button>
     </div>
-    <label class="check"><input type="checkbox" name="cloud" value="on"> I'd pay $15 a month for my own instance</label>
-    <label class="trap" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-    <p class="fine">We'll email you when there's something to try. Nothing else.</p>
-    <p class="thanks" role="status">Thanks for your feedback.</p>
-  </form>
-
-  </div>
-  <figure class="phone" aria-label="A reviewer's phone, judging sprites one at a time">
-    <video src="/media/loop.webm" poster="/media/loop.jpg" autoplay muted loop playsinline preload="metadata" width="332" height="720"></video>
-    <img class="poster" src="/media/loop.jpg" alt="The reviewer screen: a sprite card swiped right to accept, the next one behind it, Reject, Skip and Accept buttons below." width="332" height="720">
-  </figure>
-<pre class="agent"><code><span class="k">create_queue</span>  title="Batch 07 sprites"
-              intro="Reference: Mira, red bob haircut, green scarf.
-                     Reject anything off-model."
-              feedback=on_reject
-<span class="k">add_cards</span>     paths=./out/batch-07/*.png           <span class="c">→ 40 cards</span>
-<span class="k">share_queue</span>   <span class="c">→ https://…/r/batch-07  ·  sent to a phone</span>
-
-<span class="c">… three minutes later …</span>
-
-<span class="k">get_results</span>   format=summary
-  <span class="ok">28 kept</span>, <span class="no">12 rejected</span>. Notes cluster on:
-    hair drifting to orange (7) · scarf missing (4) · extra fingers (1)
-<span class="c">→ the agent pins "red bob" and "green scarf, always visible" and re-runs</span></code></pre>
+    <p class="or">Or ask your coding agent about TrainyThing.</p>
+    <p class="kinds">Images, text, audio or video. Yes or no, A or B, pick one, pick several, match pairs.</p>
   </div>
 </section>
 
-<section id="how">
-  <h2>How it works</h2>
-  <div class="steps">
-    <div class="step">
-      <p class="n">1 · THE AGENT CREATES</p>
-      <h3>A queue of things to judge</h3>
-      <p class="small muted">From Claude Code, Codex or the shell. One question, one gesture per card.</p>
-<pre><code>create_queue title="Batch 07 sprites"
-  intro="Reject anything off-model."</code></pre>
-    </div>
-    <div class="step">
-      <p class="n">2 · A PERSON JUDGES</p>
-      <h3>One card at a time, on a phone</h3>
-      <p class="small muted">A link. No account, no training. Tap, tap, tap.</p>
-<pre><code>https://…/r/batch-07
-Accept · Reject · Skip
-"why?" only on a reject</code></pre>
-    </div>
-    <div class="step">
-      <p class="n">3 · THE AGENT READS BACK</p>
-      <h3>Verdicts, notes, consensus</h3>
-      <p class="small muted">A file it can act on: JSON, labels, or a summary to read.</p>
-<pre><code>get_results format=summary
-28 kept · 12 rejected
-notes: hair (7) scarf (4)</code></pre>
-    </div>
-  </div>
-  <p class="muted" style="margin-top:18px">Works out of the box: ask your agent, or run it straight from the CLI. Send a link to whoever should review, and they open it on a phone or a desktop.</p>
+<section id="how" class="wrap">
+  <h2 class="label">How it works</h2>
+  <ol class="steps">
+    <li><b>Send.</b> Your agent queues a batch.</li>
+    <li><b>Share.</b> Reviewers open a link. No account.</li>
+    <li><b>Read back.</b> Verdicts and notes, as data.</li>
+  </ol>
 </section>
 
-<section id="can">
-  <h2>What it can do</h2>
-  <div class="family">
-    <div class="mode">
-      <svg viewBox="0 0 148 44" role="img" aria-label="Single mode: a card with a reject control on the left and an accept control on the right."><rect x="54" y="6" width="40" height="32" rx="3" fill="none" stroke="var(--ink-3)" stroke-width="1.5"></rect><circle cx="24" cy="22" r="12" fill="none" stroke="var(--reject)" stroke-width="1.5"></circle><path d="M19 17 L29 27 M29 17 L19 27" stroke="var(--reject)" stroke-width="1.8" fill="none" stroke-linecap="round"></path><circle cx="124" cy="22" r="12" fill="none" stroke="var(--accept)" stroke-width="1.5"></circle><path d="M118.5 22 L122.5 26.5 L130 17.5" stroke="var(--accept)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-      <p class="name">single</p><p class="does">Says yes or no.</p><p class="yield">a label</p>
-    </div>
-    <div class="mode">
-      <svg viewBox="0 0 148 44" role="img" aria-label="Pair mode: two cards side by side, the right one chosen."><rect x="18" y="6" width="50" height="32" rx="3" fill="none" stroke="var(--ink-3)" stroke-width="1.5"></rect><text x="43" y="27" text-anchor="middle" fill="var(--ink-3)" font-family="ui-monospace,monospace" font-size="13" font-weight="600">A</text><rect x="80" y="6" width="50" height="32" rx="3" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"></rect><text x="105" y="27" text-anchor="middle" fill="var(--accent-ink)" font-family="ui-monospace,monospace" font-size="13" font-weight="600">B</text></svg>
-      <p class="name">pair</p><p class="does">Picks this or that.</p><p class="yield">a preference</p>
-    </div>
-    <div class="mode">
-      <svg viewBox="0 0 148 44" role="img" aria-label="Choose mode: a row of five option chips with the third one selected."><rect x="4" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect><rect x="32" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect><rect x="60" y="12" width="28" height="21" rx="10.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect><rect x="92" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect><rect x="120" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect></svg>
-      <p class="name">choose</p><p class="does">Picks one of N.</p><p class="yield">a class</p>
-    </div>
-    <div class="mode">
-      <svg viewBox="0 0 148 44" role="img" aria-label="Select mode: a row of five option chips with three checked."><rect x="4" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect><path d="M11 22.5 L14.5 26 L23 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><rect x="34" y="14" width="24" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect><rect x="62" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect><path d="M69 22.5 L72.5 26 L81 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><rect x="92" y="13" width="26" height="19" rx="9.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4"></rect><path d="M99 22.5 L102.5 26 L111 17.5" stroke="var(--on-bar)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path><rect x="122" y="14" width="22" height="17" rx="8.5" fill="none" stroke="var(--ink-3)" stroke-width="1.4"></rect></svg>
-      <p class="name">select</p><p class="does">Picks any of N.</p><p class="yield">tags</p>
-    </div>
-    <div class="mode">
-      <svg viewBox="0 0 148 44" role="img" aria-label="Match mode: three items on the left joined by lines to three targets on the right."><rect x="6" y="4" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><rect x="6" y="17" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><rect x="6" y="30" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><rect x="102" y="4" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><rect x="102" y="17" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><rect x="102" y="30" width="40" height="10" rx="2" fill="none" stroke="var(--ink-3)" stroke-width="1.3"></rect><path d="M46 9 C 74 9, 74 22, 102 22" fill="none" stroke="var(--accent)" stroke-width="1.6"></path><path d="M46 22 C 74 22, 74 9, 102 9" fill="none" stroke="var(--accent)" stroke-width="1.6"></path><path d="M46 35 C 74 35, 74 35, 102 35" fill="none" stroke="var(--accent)" stroke-width="1.6"></path></svg>
-      <p class="name">match</p><p class="does">Pairs left with right.</p><p class="yield">an alignment</p>
-    </div>
-  </div>
-  <p class="kinds">Cards can be <b>text</b>, <b>images</b>, <b>audio</b> or <b>video</b>. The gesture you pick is the shape of the data you get back.</p>
-</section>
-
-<section id="who">
-  <h2>Who uses it</h2>
-  <div class="stories">
-    <div class="story">
-      <h3>Sprites</h3>
-      <p>Making a visual novel and staring at 650 AI-generated sprites? Queue them up, send the link to the art department, and let the verdicts flow back to your agent to sharpen the prompt.</p>
-    </div>
-    <div class="story">
-      <h3>Dialogue</h3>
-      <p>A whole novel's worth of lines and no idea who said what? Send them to your cast and have them sort each line to its speaker, quickly, from their phones.</p>
-    </div>
-  </div>
-</section>
-
-<section id="pricing">
-  <h2>Free and paid</h2>
-  <p class="thesis">Free to run yourself. We sell running it for you.</p>
-  <div class="tiers">
-    <div class="tier">
-      <h3>Community</h3>
+<section id="pricing" class="wrap">
+  <h2 class="label">Pricing</h2>
+  <div class="cards">
+    <div class="card">
+      <h3>Self-hosted</h3>
       <p class="price">$0</p>
-      <p>The whole product on your machine, your LAN, your tunnel or your own server. Every mode, every format, the dashboard. The link lives only while your laptop does.</p>
-      <p class="foot"><code>npx -y trainything</code> <a class="pill live" href="https://www.npmjs.com/package/trainything">on npm</a></p>
+      <p class="what">The whole product, on your machine.</p>
+      <div class="cmd small">
+        <code><span aria-hidden="true">$ </span>npx trainything</code>
+        <button type="button" data-copy="npx trainything">Copy</button>
+      </div>
     </div>
-    <div class="tier cloud">
-      <h3>Cloud</h3>
-      <p class="price">from $15 <small>a month</small></p>
-      <p>Your own instance on our domain. The link lives on when your laptop closes. Media on a CDN. Teammates with their own keys from $49. An address your agent can reach from anywhere, including claude.ai.</p>
-      <p class="foot">Coming. <a href="#join">Join the list above</a>.</p>
-    </div>
-    <div class="tier">
-      <h3>Business</h3>
-      <p class="price">Talk to us</p>
-      <p>Dedicated region, version pin, SSO, DPA, invoices.</p>
-      <p class="foot"><a href="mailto:ryan.r.rinkel@gmail.com">ryan.r.rinkel@gmail.com</a></p>
+    <div class="card hosted">
+      <h3>Hosted <span class="soon">Coming</span></h3>
+      <p class="price">$15 <small>a month per host</small></p>
+      <p class="what">We run it for you. Reviewers are always free.</p>
+      <form class="join" id="join" action="/api/waitlist" method="post" novalidate>
+        <div class="row">
+          <input type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" required aria-label="Email address">
+          <button type="submit">Tell me when</button>
+        </div>
+        <label class="trap" aria-hidden="true">Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+        <p class="thanks" role="status">Thanks. One email, when it's ready.</p>
+      </form>
     </div>
   </div>
-  <p class="licence" id="licence">Source-available and free to run yourself. Licence text ships with the package.</p>
+  <p class="bigger">Something bigger? <a href="mailto:ryan.r.rinkel@gmail.com">Email us.</a></p>
 </section>
+
 </main>
 
-<footer>
+<footer class="wrap">
   <span>TrainyThing</span>
-  <span><a href="mailto:ryan.r.rinkel@gmail.com">ryan.r.rinkel@gmail.com</a></span>
+  <nav aria-label="Links">
+    <a href="https://www.npmjs.com/package/trainything">npm</a>
+    <a href="https://github.com/ryanrinkel/trainything">GitHub</a>
+    <a href="https://github.com/ryanrinkel/trainything/blob/master/LICENSE.md">Licence</a>
+    <a href="mailto:ryan.r.rinkel@gmail.com">Email</a>
+  </nav>
 </footer>
-
-</div>
 
 <script>
 (function () {
+  // Copy buttons.
+  document.querySelectorAll('[data-copy]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      navigator.clipboard.writeText(button.dataset.copy).then(function () {
+        button.textContent = 'Copied';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+      });
+    });
+  });
+
+  // The readback: the framed demo posts what an agent would read after every
+  // verdict and undo. Only our own frame, on our own origin, is listened to.
+  var frame = document.getElementById('demo'), out = document.getElementById('readback'), empty = out.innerHTML;
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    var d = e.data;
+    if (!d || d.source !== 'trainything-try' || !Array.isArray(d.lines)) return;
+    frame.classList.add('live');
+    if (d.lines.length === 0) { out.innerHTML = empty; return; }
+    out.textContent = '';
+    d.lines.forEach(function (line) {
+      var code = document.createElement('code');
+      code.textContent = String(line);
+      out.appendChild(code);
+    });
+  });
+
+  // The waitlist.
   var form = document.getElementById('join');
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var email = form.email.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { form.email.focus(); form.email.setCustomValidity('Please enter an email address.'); form.email.reportValidity(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { form.email.setCustomValidity('Please enter an email address.'); form.email.reportValidity(); form.email.focus(); return; }
     form.email.setCustomValidity('');
     var btn = form.querySelector('button[type=submit]'); btn.disabled = true;
     fetch(form.action, { method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json' },
-      body: JSON.stringify({ email: email, cloud: form.cloud.checked, website: form.website.value }) })
+      body: JSON.stringify({ email: email, website: form.website.value }) })
       .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
       .then(function (j) { if (j && j.ok !== false) { form.classList.add('done'); } else { btn.disabled = false; alert((j && j.message) || 'That did not work. Try again?'); } })
       .catch(function () { btn.disabled = false; alert('That did not work. Try again?'); });
   });
-  var copy = document.getElementById('copy');
-  copy.addEventListener('click', function () {
-    navigator.clipboard.writeText('npx -y trainything').then(function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1500); });
-  });
+  form.email.addEventListener('input', function () { form.email.setCustomValidity(''); });
 })();
 </script>
 </body>

@@ -1,0 +1,119 @@
+/* The demo's additions to the reviewer UI: the panel under Done, and the embedded frame. */
+
+/* Framed by the landing page: an up-and-down swipe that the card does not
+   want has to scroll the page behind the frame, not stop at its edge. */
+html.embed,
+html.embed body {
+  overscroll-behavior: auto;
+}
+
+.done-undo:has(.try-under) {
+  align-self: stretch;
+}
+
+.try-under {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.try-after {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.try-block {
+  min-width: 0;
+  text-align: left;
+}
+
+.try-h {
+  margin: 0;
+  font-size: 16px;
+}
+
+.try-sub {
+  margin: 2px 0 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.try-jsonl {
+  margin: 0;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.try-jsonl code {
+  display: block;
+  padding-left: 2ch;
+  text-indent: -2ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
+.try-jsonl code + code {
+  margin-top: 6px;
+}
+
+.try-stat {
+  margin: 0;
+  font-size: 16px;
+}
+
+.try-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  text-align: left;
+}
+
+.try-cmd code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.try-cmd code span {
+  color: var(--muted);
+}
+
+.try-copy {
+  min-height: 40px;
+}
+
+.try-links {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.try-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}

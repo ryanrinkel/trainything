@@ -11,3 +11,6 @@ site/.dev.vars
 
 # Local notes
 docs/
+
+# The demo queue, built by `pnpm build:try`
+site/public/try/

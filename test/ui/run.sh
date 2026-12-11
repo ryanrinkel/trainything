@@ -3,7 +3,9 @@
 # The reviewer UI gates (U1 layout, U2 prefetch, U3 swipe,
 # U4 undo; N1 the key that only types, N2 the way back;
 # L1 the light box) in
-# headless Chromium against a throwaway daemon.
+# headless Chromium against a throwaway daemon, then the website's gates (T0
+# the demo queue, R2 the landing page that frames it) against the built
+# `site/public/`, so a change to the reviewer UI that breaks the demo fails here.
 #
 #   pnpm test:ui                 # build, seed, run every gate
 #   pnpm test:ui gate-u3.mjs     # one gate
@@ -34,3 +36,10 @@ GATES=("$@")
 for gate in "${GATES[@]}"; do
   node "test/ui/$gate" "$TRAINYTHING_URL"
 done
+
+# The website's demo is the reviewer UI with two modules swapped at build time.
+if [ $# -eq 0 ]; then
+  pnpm build:try >/dev/null
+  node test/ui/gate-t0.mjs
+  node test/ui/gate-r2.mjs
+fi
