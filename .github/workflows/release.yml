@@ -1,0 +1,35 @@
+name: Release
+
+# Publishes to npm when a version tag is pushed. Authentication is npm trusted
+# publishing (OIDC): no token is stored here. The package's settings on
+# npmjs.com must name this repository and this workflow file as a trusted
+# publisher before the first run.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The tag matches package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm test:e2e
+      - run: pnpm test:e2e:modes
+      - run: npm publish --provenance --access public
