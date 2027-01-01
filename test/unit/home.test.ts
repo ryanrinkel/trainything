@@ -41,7 +41,8 @@ describe('home', () => {
     expect(home.config.owner_token).not.toBe(home.config.cookie_secret);
 
     const mode = (await stat(home.configPath)).mode & 0o777;
-    expect(mode).toBe(0o600);
+    // Windows has no permission bits; the profile folder's ACL does this job.
+    if (process.platform !== 'win32') expect(mode).toBe(0o600);
   });
 
   it('reuses the tokens on a second call', () => {

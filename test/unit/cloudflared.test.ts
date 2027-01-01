@@ -117,7 +117,8 @@ describe('CloudflaredTunnel', () => {
     binDir = path.join(dir, 'bin');
     // A fake executable in binDir, so findOrInstallBinary never downloads.
     await mkdir(binDir, { recursive: true });
-    await writeFile(path.join(binDir, 'cloudflared'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const binName = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
+    await writeFile(path.join(binDir, binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     children = [];
     spawnCalls = [];
     spawnImpl = ((cmd: string, args: readonly string[]) => {

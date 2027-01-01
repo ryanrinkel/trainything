@@ -66,7 +66,7 @@ describe('expandPaths', () => {
   it('throws a ValidationError naming a path that does not exist', async () => {
     await expect(expandPaths(['nope/missing.png'], ROOT)).rejects.toThrow(ValidationError);
     await expect(expandPaths(['nope/missing.png'], ROOT)).rejects.toThrow(
-      new RegExp(`path not found: ${path.join(ROOT, 'nope/missing.png')}`),
+      `path not found: ${path.join(ROOT, 'nope/missing.png')}`,
     );
   });
 });
@@ -241,7 +241,7 @@ describe('ingest inline cards', () => {
     const missing = path.join(tmp, 'ghost.png');
     await expect(ingest({ cards: [{ ref: 'g', src: missing }] })).rejects.toThrow(ValidationError);
     await expect(ingest({ cards: [{ ref: 'g', src: missing }] })).rejects.toThrow(
-      new RegExp(`file not found: ${missing}`),
+      `file not found: ${missing}`,
     );
   });
 
