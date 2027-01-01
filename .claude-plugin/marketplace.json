@@ -1,0 +1,16 @@
+{
+  "name": "trainything",
+  "owner": {
+    "name": "Ryan Rinkel"
+  },
+  "metadata": {
+    "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent."
+  },
+  "plugins": [
+    {
+      "name": "trainything",
+      "source": "./",
+      "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent."
+    }
+  ]
+}

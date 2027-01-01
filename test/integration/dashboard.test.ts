@@ -220,7 +220,10 @@ describe('owner dashboard', () => {
     const value = cookie.slice(`${OWNER_COOKIE}=`.length);
     const [exp, sid, mac] = value.split('.');
 
-    const tampered = `${OWNER_COOKIE}=${exp}.${sid}.${(mac ?? '').slice(0, -1)}A`;
+    // The first character, not the last: the last one of a base64url MAC
+    // carries two unused bits, so changing it can decode to the same bytes.
+    const m = mac ?? '';
+    const tampered = `${OWNER_COOKIE}=${exp}.${sid}.${m.startsWith('A') ? 'B' : 'A'}${m.slice(1)}`;
     expect((await queues({ Cookie: tampered, Origin: ORIGIN })).status).toBe(401);
 
     const extended = `${OWNER_COOKIE}=${Number(exp) + 86_400}.${sid}.${mac}`;

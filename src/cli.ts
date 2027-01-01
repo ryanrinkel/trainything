@@ -655,4 +655,10 @@ const main = defineCommand({
   subCommands: { serve, create, add, share, status, wait, results, close, reopen, list, open, dashboard, mcp },
 });
 
+// `npx trainything` with nothing after it, typed by a person: open the
+// dashboard. A script or an agent (no terminal) still gets the usage text.
+if (process.argv.length === 2 && process.stdout.isTTY && process.stdin.isTTY) {
+  process.argv.push('dashboard');
+}
+
 void runMain(main);

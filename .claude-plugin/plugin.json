@@ -1,0 +1,18 @@
+{
+  "name": "trainything",
+  "version": "0.1.1",
+  "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent.",
+  "author": {
+    "name": "Ryan Rinkel"
+  },
+  "homepage": "https://trainything.ryanrinkel.online",
+  "repository": "https://github.com/ryanrinkel/trainything",
+  "license": "FSL-1.1-MIT",
+  "keywords": [
+    "review",
+    "human-in-the-loop",
+    "labeling",
+    "evaluation",
+    "queue"
+  ]
+}

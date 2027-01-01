@@ -5,7 +5,7 @@ and get structured verdicts back. For agents, pipelines and anyone who has
 ever typed "take a look and tell me which ones work".
 
 ```
-npx -y trainything dashboard
+npx trainything
 ```
 
 That starts the local server (it keeps running in the background) and opens
@@ -41,8 +41,11 @@ trainything results batch-07-sprites --format json --out ./out/results.json
 
 ## Front doors
 
-- **Agents.** `trainything mcp` is a stdio MCP server with the same verbs. For
-  Claude Code: `claude mcp add trainything -- npx -y trainything mcp`.
+- **Claude Code.** A plugin with a skill that makes the queue, hands you the
+  link and reads your verdicts back:
+  `/plugin install trainything --marketplace ryanrinkel/trainything`.
+- **Other agents.** `trainything mcp` is a stdio MCP server with the same
+  verbs: `claude mcp add trainything -- npx -y trainything mcp`.
 - **ComfyUI.** The [comfyui-trainything](https://github.com/ryanrinkel/comfyui-trainything)
   node pack sends a batch from the canvas to a phone and waits for the
   keepers, the notes and the seeds.
