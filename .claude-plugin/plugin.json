@@ -1,7 +1,7 @@
 {
   "name": "trainything",
   "version": "0.1.1",
-  "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent.",
+  "description": "Claude puts a batch of data into a queue and sends you or a friend a link. Judge it on your phone with a single tap, or add custom notes. Claude gets the data back and can take action on it. Works with images, text, audio, video and more.",
   "author": {
     "name": "Ryan Rinkel"
   },
