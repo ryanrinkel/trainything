@@ -1,7 +1,7 @@
 {
   "name": "trainything",
   "version": "0.1.1",
-  "description": "Queue up generated artifacts, review them fast in a browser, hand the verdicts back to the agent.",
+  "description": "Get human feedback to your agents quickly and easily. Send images, text, audio or video to a review queue, and get the verdicts back.",
   "keywords": [
     "review",
     "human-in-the-loop",
@@ -14,6 +14,7 @@
     "mcp",
     "agent"
   ],
+  "mcpName": "io.github.ryanrinkel/trainything",
   "homepage": "https://trainything.ryanrinkel.online",
   "repository": {
     "type": "git",

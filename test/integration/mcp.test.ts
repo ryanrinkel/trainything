@@ -109,7 +109,8 @@ describe('mcp server over stdio', () => {
         }
       }
     }
-    await rm(home, { recursive: true, force: true });
+    // Windows cannot delete the database while the dying daemon still holds it.
+    await rm(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   }, TIMEOUT);
 
   it('advertises the seven tools, each with a description', async () => {

@@ -38,6 +38,39 @@ jobs:
           docker run --rm -v "$TARBALL:/pkg.tgz:ro" node:22-slim sh -c \
             'npm install -g /pkg.tgz >/dev/null && trainything --version && trainything --help >/dev/null'
 
+  # The same package on the other two systems people install it on. The
+  # walkthroughs are shell scripts and stay on Linux; this covers the unit and
+  # integration tests, the build, and the packed tarball installed globally.
+  os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Tarball install smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install -g "./$(npm pack --silent)" >/dev/null
+          trainything --version
+          trainything --help >/dev/null
+          # A daemon starts, answers, and stops on this system.
+          export TRAINYTHING_HOME="$RUNNER_TEMP/ty-home"
+          trainything create --title "Smoke" --prompt "Keep?"
+          trainything list
+
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 20

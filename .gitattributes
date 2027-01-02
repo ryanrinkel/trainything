@@ -1,0 +1,9 @@
+# One line ending everywhere: the results formats and their golden files are
+# compared byte for byte.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webm binary
+*.mp3 binary
+*.wav binary
+*.mp4 binary

@@ -106,6 +106,7 @@ class FakeChild extends EventEmitter {
 }
 
 describe('CloudflaredTunnel', () => {
+  const binName = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
   let dir: string;
   let binDir: string;
   let children: FakeChild[];
@@ -117,7 +118,7 @@ describe('CloudflaredTunnel', () => {
     binDir = path.join(dir, 'bin');
     // A fake executable in binDir, so findOrInstallBinary never downloads.
     await mkdir(binDir, { recursive: true });
-    await writeFile(path.join(binDir, 'cloudflared'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    await writeFile(path.join(binDir, binName), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     children = [];
     spawnCalls = [];
     spawnImpl = ((cmd: string, args: readonly string[]) => {
@@ -166,7 +167,7 @@ describe('CloudflaredTunnel', () => {
 
     await expect(started).resolves.toEqual({ public_url: 'https://abc-def-ghi.trycloudflare.com' });
     expect(provider.current()).toEqual({ public_url: 'https://abc-def-ghi.trycloudflare.com' });
-    expect(spawnCalls[0]?.cmd).toBe(path.join(binDir, 'cloudflared'));
+    expect(spawnCalls[0]?.cmd).toBe(path.join(binDir, binName));
     expect(spawnCalls[0]?.args).toEqual([
       'tunnel',
       '--url',
