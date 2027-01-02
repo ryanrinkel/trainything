@@ -167,5 +167,8 @@ export function zipStream(entries: ReadonlyArray<ZipEntry>, opts?: { at?: Date }
       records.push({ name, crc, size: bytes.byteLength, offset });
       offset += 30 + name.byteLength + bytes.byteLength;
     },
-  });
+    // No read-ahead: an entry is read when the consumer asks for it, not when
+    // the queue empties. Without this the next entry's read starts early, at
+    // a moment that differs between Node versions.
+  }, { highWaterMark: 0 });
 }
